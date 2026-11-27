@@ -137,7 +137,6 @@ import {
 } from "@/components/chat/composer/invocation-reference"
 import { CommandOptionLabel } from "@/components/chat/composer/command-option-label"
 import { cutSelectionToClipboard } from "@/components/chat/composer/clipboard-actions"
-import { PlatformComposerToolbar } from "./platform-composer-toolbar"
 import {
   usePendingInitialDrafts,
   usePlatformInjectHandler,
@@ -2309,10 +2308,6 @@ export function MessageInput({
                     slashCommands={slashCommands}
                     onAddFeedback={onAddFeedback}
                     feedbackAddDisabled={feedbackAddDisabled}
-                  />
-                  {/* [ai-platform] inject toolbar + KB reference handling */}
-                  <PlatformComposerToolbar
-                    onInjectReferences={handlePlatformInject}
                   />
                   {hasAnySelector && (
                     <SessionSettingsPicker
