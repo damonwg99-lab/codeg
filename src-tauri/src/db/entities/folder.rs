@@ -4,11 +4,14 @@ use serde::{Deserialize, Serialize};
 /// Folder classification. `regular` folders are user-facing; `chat` folders
 /// are hidden per-conversation scratch dirs backing folderless chat mode
 /// (excluded from folder lists; their conversations route to the sidebar
-/// "Chat" group). A `loop_worktree` variant is reserved for M2+ engine-created
-/// worktrees — add it then. A `platform_repo` folder is a project git
-/// sub-repo registered through Cluster A's `add_project_repo` flow: it is
-/// hidden from the sidebar folder list (frontend excludes via `kind` filter)
-/// but still selectable as a working scope. Written once at insert, never
+/// "Chat" group); the one `personal` folder is the personal agent's fixed
+/// working directory (hidden everywhere, never a project, never retired with
+/// its conversations). A `loop_worktree` variant is reserved for M2+
+/// engine-created worktrees — add it then. A `platform_repo` folder is a
+/// project git sub-repo registered through Cluster A's `add_project_repo`
+/// flow: it is hidden from the sidebar folder list (frontend excludes via
+/// `kind` filter) but still selectable as a working scope. Written once at
+/// insert, never
 /// updated.
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
@@ -18,8 +21,11 @@ pub enum FolderKind {
     Regular,
     #[sea_orm(string_value = "chat")]
     Chat,
+    /// [ai-platform] project git sub-repo (see the enum doc comment).
     #[sea_orm(string_value = "platform_repo")]
     PlatformRepo,
+    #[sea_orm(string_value = "personal")]
+    Personal,
 }
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]

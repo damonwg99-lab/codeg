@@ -24,6 +24,11 @@ import {
 import { CanvasPage, CanvasPageTitle } from "@/components/canvas/canvas-page"
 import { ForgeChromeActions } from "@/components/forge/forge-chrome-actions"
 import { ForgePage, ForgePageTitle } from "@/components/forge/forge-page"
+import {
+  PersonalAgentChromeActions,
+  PersonalAgentPage,
+  PersonalAgentPageTitle,
+} from "@/components/personal-agent/personal-agent-page"
 import { HarnessChromeActions } from "@/components/harness/harness-chrome-actions"
 import {
   HarnessPage,
@@ -78,6 +83,7 @@ const TaskDetailTitle = makePlatformTitle(ListTodo, "task.detail")
 const CreateTaskTitle = makePlatformTitle(FilePlus, "task.create")
 const ArchiveViewTitle = makePlatformTitle(Archive, "task.archivedTasks")
 const WORKBENCH_ROUTES: Partial<Record<WorkbenchRouteId, ComponentType>> = {
+  personalAgent: PersonalAgentPage,
   automations: AutomationsPage,
   "project-list": ProjectList,
   "project-detail": ProjectDetailRoute,
@@ -97,6 +103,7 @@ const WORKBENCH_ROUTES: Partial<Record<WorkbenchRouteId, ComponentType>> = {
  *  (the h-10 band the fixed corner overlays sit on) — e.g. the page title. */
 const WORKBENCH_ROUTE_STRIPS: Partial<Record<WorkbenchRouteId, ComponentType>> =
   {
+    personalAgent: PersonalAgentPageTitle,
     automations: AutomationsPageTitle,
     tasks: TasksPageTitle,
     forge: ForgePageTitle,
@@ -155,6 +162,7 @@ function PlatformBackAction({
 const WORKBENCH_ROUTE_CHROME_ACTIONS: Partial<
   Record<WorkbenchRouteId, ComponentType<WorkbenchChromeActionsProps>>
 > = {
+  personalAgent: PersonalAgentChromeActions,
   forge: ForgeChromeActions,
   tasks: TasksChromeActions,
   "project-list": PlatformBackAction,
