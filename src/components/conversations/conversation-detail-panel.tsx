@@ -188,7 +188,6 @@ import {
 } from "./active-session-details"
 import { AskConversationDrawer } from "./ask-conversation-drawer"
 import { ConversationDetailHeader } from "./conversation-detail-header"
-import { PlatformDecompositionBridge } from "@/components/chat/platform-decomposition-bridge"
 import { SessionDetailsDialog } from "./session-details-dialog"
 
 interface ConversationTabViewProps {
@@ -2547,73 +2546,70 @@ const ConversationTabView = memo(function ConversationTabView({
     ]
   )
 
-  // [ai-platform] task-decomposition card bridge wraps the message list.
   const messageListNode = (
-    <PlatformDecompositionBridge conversationId={effectiveConversationId}>
-      <GoalControlProvider value={goalControlValue}>
-        <ActivityLiveProvider value={activityLive}>
-          <MessageListView
-            conversationId={effectiveConversationId}
-            imageRoot={workingDirForConnection ?? null}
-            agentType={selectedAgent}
-            availableCommands={connectionCommands}
-            connStatus={connStatus}
-            isActive={isActive}
-            isVisible={isVisible}
-            sendSignal={sendSignal}
-            detailLoading={detailLoading}
-            detailError={detailError}
-            acpLoadError={acpLoadError}
-            hideEmptyState={!hasPersistedConversation || hasSentMessage}
-            // The conversation page's navigator, plan and sub-agents show in the
-            // Session Details side panel rather than over the messages.
-            insightsInSidebar
-            liveRuns={liveRuns}
-            onReload={canShowDetailErrorActions ? handleReloadDetail : undefined}
-            onNewSession={
-              canShowDetailErrorActions ? handleOpenNewSession : undefined
-            }
-            onQuoteSelection={
-              composerAvailable ? handleQuoteSelection : undefined
-            }
-            // Asking opens its own conversation, so it needs a folder to open it in
-            // rather than a usable composer here — a transcript whose composer is
-            // blocked (session/load failure) can still spawn the question elsewhere.
-            renderAskComposer={canAskSelection ? renderAskComposer : undefined}
-            // The ask drawer is mounted beside this transcript (below): a
-            // check's conversation opens in it.
-            checksOpenInDrawer
-            // Fork carries no draft, so — unlike a send — a non-empty queue is
-            // not at risk of being jumped and needs no guard here. A turn in
-            // flight is still rejected, by the backend, which is the only place
-            // that can see it without racing.
-            //
-            // "prompting" belongs on this side of the gate (same shape as the
-            // goal-control gate above): this answers "can this surface fork at
-            // all", and a turn in flight is a passing "not right now" that the
-            // view greys the button out for. Dropping the handler instead made
-            // every reply's fork icon disappear for the length of each reply.
-            // `handleForkFromTurn` re-checks liveness at click time.
-            onForkFromTurn={
-              (connStatus === "connected" || connStatus === "prompting") &&
-              hasPersistedConversation &&
-              conn.supportsFork
-                ? handleForkFromTurn
-                : undefined
-            }
-            // Same gate as fork: a turn in flight greys the button out.
-            onEditUserTurn={
-              (connStatus === "connected" || connStatus === "prompting") &&
-              hasPersistedConversation &&
-              conn.supportsRewind &&
-              !conn.isViewer
-                ? handleEditUserTurn
-                : undefined
-            }
-          />
-        </ActivityLiveProvider>
-      </GoalControlProvider>
-    </PlatformDecompositionBridge>
+    <GoalControlProvider value={goalControlValue}>
+      <ActivityLiveProvider value={activityLive}>
+        <MessageListView
+          conversationId={effectiveConversationId}
+          imageRoot={workingDirForConnection ?? null}
+          agentType={selectedAgent}
+          availableCommands={connectionCommands}
+          connStatus={connStatus}
+          isActive={isActive}
+          isVisible={isVisible}
+          sendSignal={sendSignal}
+          detailLoading={detailLoading}
+          detailError={detailError}
+          acpLoadError={acpLoadError}
+          hideEmptyState={!hasPersistedConversation || hasSentMessage}
+          // The conversation page's navigator, plan and sub-agents show in the
+          // Session Details side panel rather than over the messages.
+          insightsInSidebar
+          liveRuns={liveRuns}
+          onReload={canShowDetailErrorActions ? handleReloadDetail : undefined}
+          onNewSession={
+            canShowDetailErrorActions ? handleOpenNewSession : undefined
+          }
+          onQuoteSelection={
+            composerAvailable ? handleQuoteSelection : undefined
+          }
+          // Asking opens its own conversation, so it needs a folder to open it in
+          // rather than a usable composer here — a transcript whose composer is
+          // blocked (session/load failure) can still spawn the question elsewhere.
+          renderAskComposer={canAskSelection ? renderAskComposer : undefined}
+          // The ask drawer is mounted beside this transcript (below): a
+          // check's conversation opens in it.
+          checksOpenInDrawer
+          // Fork carries no draft, so — unlike a send — a non-empty queue is
+          // not at risk of being jumped and needs no guard here. A turn in
+          // flight is still rejected, by the backend, which is the only place
+          // that can see it without racing.
+          //
+          // "prompting" belongs on this side of the gate (same shape as the
+          // goal-control gate above): this answers "can this surface fork at
+          // all", and a turn in flight is a passing "not right now" that the
+          // view greys the button out for. Dropping the handler instead made
+          // every reply's fork icon disappear for the length of each reply.
+          // `handleForkFromTurn` re-checks liveness at click time.
+          onForkFromTurn={
+            (connStatus === "connected" || connStatus === "prompting") &&
+            hasPersistedConversation &&
+            conn.supportsFork
+              ? handleForkFromTurn
+              : undefined
+          }
+          // Same gate as fork: a turn in flight greys the button out.
+          onEditUserTurn={
+            (connStatus === "connected" || connStatus === "prompting") &&
+            hasPersistedConversation &&
+            conn.supportsRewind &&
+            !conn.isViewer
+              ? handleEditUserTurn
+              : undefined
+          }
+        />
+      </ActivityLiveProvider>
+    </GoalControlProvider>
   )
 
   // Live-feedback bar gating + the "agent never read your note" resend fallback.

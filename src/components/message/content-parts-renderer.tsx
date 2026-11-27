@@ -25,7 +25,6 @@ import { JsonRenderScope } from "@/components/ai-elements/json-render-pre"
 import { ActivityTimeline } from "./activity/activity-timeline"
 import type { ActivityFoot } from "./activity/timeline-foot"
 import { CodexVisualizeCard } from "./codex-visualize-card"
-import { DecompositionCard } from "./decomposition-card"
 import {
   ContextCompactionCard,
   isContextCompactionMeta,
@@ -286,15 +285,6 @@ function renderPart(
       )
     case "proposed-plan":
       return <ProposedPlanPart key={`proposed-plan-${keyId}`} part={part} />
-    // [ai-platform] task decomposition card
-    case "decomposition":
-      return (
-        <DecompositionCard
-          key={`decomposition-${keyId}`}
-          tasks={part.tasks}
-          isStreaming={part.isStreaming}
-        />
-      )
     case "generated-image":
       return (
         <GeneratedImagesBlock

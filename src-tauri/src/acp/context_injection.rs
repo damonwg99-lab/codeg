@@ -321,22 +321,15 @@ pub async fn inject_for_prompt(
     prompt_turn_count: usize,
     blocks: Vec<PromptInputBlock>,
 ) -> Vec<PromptInputBlock> {
-    // Inject the decomposition instruction only when the user's own message
-    // expresses decomposition intent (see doc comment above).
-    let use_decomp_injection = has_decomposition_intent_in_blocks(&blocks);
-
     if prompt_turn_count == 0 {
-        // First prompt on this connection — KB storage contract + optional
-        // decomposition instruction. Only a project folder is required: the
-        // task link is resolved inside (and merely switches the variant).
+        // First prompt on this connection — KB storage contract. Only a project
+        // folder is required: the task link is resolved inside (and merely
+        // switches the variant).
         let mut injected_blocks = Vec::new();
         if let Some(fid) = folder_id {
             if let Some(block) = build_first_prompt_injection(conn, conversation_id, fid).await {
                 injected_blocks.push(block);
             }
-        }
-        if use_decomp_injection {
-            injected_blocks.push(build_decomposition_instruction_block());
         }
         if injected_blocks.is_empty() {
             blocks
@@ -347,10 +340,7 @@ pub async fn inject_for_prompt(
     } else if let Some(cid) = conversation_id {
         // Follow-up prompt — compact re-injection when due.
         if should_reinject(prompt_turn_count, 0, 0, re_injection_interval_from_env()) {
-            let mut reinjected = Vec::with_capacity(blocks.len() + 2);
-            if use_decomp_injection {
-                reinjected.push(build_decomposition_instruction_block());
-            }
+            let mut reinjected = Vec::with_capacity(blocks.len() + 1);
             if let Some(block) = build_reinjection_block(conn, cid, folder_id).await {
                 reinjected.push(block);
             }
