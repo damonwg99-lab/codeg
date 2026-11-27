@@ -166,16 +166,33 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 用户决策记录：Files 页签完全按 main（输入才搜索，删除二开 `file-search-filter`）；版本保持 1.2.11，审查后升 1.2.12；接受 main 删除旧协作卡片（collab-agent-card / agent-capsule / async-task-strip）；本次快速验证
 - 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / 定向 vitest（消息/适配器/平台/搜索/文件树/i18n）✅ / 冲突文件 eslint ✅
 
+### v0.47.0（2026-11-20，任务 91）
+- 合并基数：bd88b9dac（上游 v0.45.0）；上游 101 commits / 627 files；二开 243 commits
+- 冲突 8 文件：4 个版本/锁文件机械冲突；`db/entities/mod.rs`（srn_web_login + platform_* 并存）、`workspace/layout.tsx`（采纳 HarnessViewHost 结构 + 保留 PlatformShellProvider）、`message-input.tsx`、`workbench-content.tsx`
+- 隐形冲突 3 处：`EventEmitter::Tauri` 改为 `RetainedAppHandle`，二开 3 处改用 `EventEmitter::from_app()`
+- 用户决策记录：版本保持 1.2.11；快速验证
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / 定向 vitest（19 文件 789 用例）✅
+
+### v0.49.0（2026-11-27，任务 91）
+- 合并基数：a7427c4e6（上游 v0.47.0）；上游 292 commits / 933 files（含 0.48.0 / 0.48.1）；二开 243 commits / 233 files
+- 冲突 22 文件：4 个版本/锁文件机械冲突，10 个 i18n（`mentionGroupContext` + `mentionManageAssistants` 并存），8 个代码文件
+- 上游本批最大变更是**个人助理（personal-agent）体系**：新增 `personal_agent` 工具、`PersonalAgentProvider`、`personal_agent/*` 后端模块、4 个新迁移；assistants 的前端数据源从 `assistants-store` 迁到 `personal-agent-roster-store`（`useReferenceSearch` 随 main 改用 `useRoster`，二开只保留 `kbDocs` 分组）
+- 其他代码冲突：`acp/connection.rs` 工具清单并集（`decomposition` + `personal_agent`）、`db/entities/folder.rs` 双变体、`layout.tsx`（含删除二开旧 `defaultPanelSize`，改用 main `startSize`）、`composer/types.ts`、`message-input.tsx`、`conversation-detail-panel.tsx`（采纳新 props + 保留 PlatformDecompositionBridge）、`workbench-route-context.tsx`（main `lastHomeRoute` + 二开 `routeParams/back`）
+- 隐形冲突：**无**（TS + 桌面/服务器 cargo check 一次通过）
+- 用户决策记录：版本保持 1.2.12（审查后升 1.2.13）；快速验证；不推送
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ 8m32s / server `cargo check` ✅ 4m31s / 定向 vitest（22 文件 706 用例）✅ / 冲突文件 eslint ✅ / 二开独占 175 文件逐字节一致 ✅
+
 ## 七、接入点清单（`[ai-platform]` 标记处 = 冲突时保留二开内容的点）
 
 Rust：lib.rs（mod platform、import 块、manage、generate_handler 注册块）、web/router.rs（一行 merge）、
-app_state.rs（platform_manager + decomposition）、codeg_server.rs（+1 行）、acp/connection.rs（decomposition 4 处）、
+app_state.rs（platform_manager + decomposition）、codeg_server.rs（+1 行）、acp/connection.rs（decomposition 4 处 + 工具清单字符串）、
 acp/delegation/companion.rs（feature 2 处）、commands/conversations.rs（删除清理钩子）、db/migration/mod.rs（13 个交错迁移）、
-Cargo.toml（rayon/yaml-rust2 + version）
+db/entities/folder.rs（platform_repo 变体）、Cargo.toml（rayon/yaml-rust2 + version）
 
-前端：workspace/layout.tsx（2 个 import + overlay 一行 + PlatformShellProvider 接线 + defaultPanelSize）、
+前端：workspace/layout.tsx（PlatformShellProvider 接线 + FolderLayoutShell，位于 main 的 PersonalAgentProvider 之内）、
+contexts/workbench-route-context.tsx（routeParams/fromRoute/back 叠加在 main 的 lastHomeRoute/store 同步之上）、
 lib/aux-panel-tab-order.ts、lib/mention-panel-prefs.ts、components/layout/aux-panel.tsx（4 点）、
-chat/composer/types.ts + use-reference-search.ts、chat/message-input.tsx、conversations/conversation-detail-panel.tsx（2 点）、
+chat/composer/types.ts（inject* 字段）、chat/composer/use-reference-search.ts（kbDocs 分组）、chat/message-input.tsx、conversations/conversation-detail-panel.tsx（2 点）、
 message/content-parts-renderer.tsx、lib/adapters/ai-elements-adapter.ts、i18n 10 语言（knowledgeBase / mentionGroupContext）
 
 机械冲突（每次必有，30 秒级）：package.json / Cargo.toml / tauri.conf.json 的 version 三处（保持 1.2.x 线，用户已确认）、
