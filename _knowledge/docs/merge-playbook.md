@@ -182,6 +182,22 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 用户决策记录：版本保持 1.2.12（审查后升 1.2.13）；快速验证；不推送
 - 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ 8m32s / server `cargo check` ✅ 4m31s / 定向 vitest（22 文件 706 用例）✅ / 冲突文件 eslint ✅ / 二开独占 175 文件逐字节一致 ✅
 
+### v0.51.1（2026-12-04，任务 91）
+- 合并基数：1c175f149（上游 v0.49.0）；上游 163 commits / 387 files（含 0.50.0 / 0.50.1 / 0.50.2 / 0.51.0 / 0.51.1）；二开 246 commits / 232 files
+- 分支接续：从 `release/ai-platform-merge-main-v0.49.0` 切出（v0.49.0 尚未合入 release/ai-platform），沿用 v0.45→v0.47 的接续做法
+- 冲突 **仅 4 个机械冲突**（version ×3 + Cargo.lock）；无代码冲突、无隐形冲突
+- 上游重点：个人助理交接/忽略/活动面板重做、模型供应商按 API 协议匹配、Antigravity CLI 托管安装 + Turbo、ACP 版本升级、任务重新排队续会话
+- 新增 3 个上游迁移（`personal_agent_watch_error_kind` / `model_provider_protocols` / `personal_agent_handoff`）；上游删除 6 个旧文件，二开无引用
+- 用户决策记录：版本保持 1.2.12；接续 v0.49.0 合并分支；快速验证；不推送
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ 10m09s / server `cargo check` ✅ 5m43s / 定向 vitest（15 文件 634 用例）✅ / eslint ✅ / 二开独占 199 文件逐字节一致 ✅ / `[ai-platform]` 16 文件无丢失 ✅
+
+### 入口移除（2026-12-04，任务 91）
+- `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
+- 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
+- 恢复：`git revert` 上述提交，或套用 `_knowledge/.private/tasks/91/ai-intermediate/{task-icon,decomposition}-wiring-off.patch`
+- 冲突面变化：`content-parts-renderer.tsx` 已与上游一致；adapter 只剩 `stripCodegInjection`；detail-panel 只剩 `flushPendingTaskLink`；message-input 由 11 个二开 hunk 降到 9 个
+- 详见 `_knowledge/.private/tasks/91/ai-intermediate/task-entry-removal-v0.49.0.md`
+
 ## 七、接入点清单（`[ai-platform]` 标记处 = 冲突时保留二开内容的点）
 
 Rust：lib.rs（mod platform、import 块、manage、generate_handler 注册块）、web/router.rs（一行 merge）、
@@ -192,8 +208,11 @@ db/entities/folder.rs（platform_repo 变体）、Cargo.toml（rayon/yaml-rust2 
 前端：workspace/layout.tsx（PlatformShellProvider 接线 + FolderLayoutShell，位于 main 的 PersonalAgentProvider 之内）、
 contexts/workbench-route-context.tsx（routeParams/fromRoute/back 叠加在 main 的 lastHomeRoute/store 同步之上）、
 lib/aux-panel-tab-order.ts、lib/mention-panel-prefs.ts、components/layout/aux-panel.tsx（4 点）、
-chat/composer/types.ts（inject* 字段）、chat/composer/use-reference-search.ts（kbDocs 分组）、chat/message-input.tsx、conversations/conversation-detail-panel.tsx（2 点）、
-message/content-parts-renderer.tsx、lib/adapters/ai-elements-adapter.ts、i18n 10 语言（knowledgeBase / mentionGroupContext）
+chat/composer/types.ts（inject* 字段）、chat/composer/use-reference-search.ts（kbDocs 分组）、
+chat/message-input.tsx（预填引用 / @ 知识库数据源 / 注入引用事件监听 3 点）、
+conversations/conversation-detail-panel.tsx（flushPendingTaskLink 1 点）、lib/adapters/ai-elements-adapter.ts（stripCodegInjection）、
+i18n 10 语言（knowledgeBase / mentionGroupContext）
+（注：任务分解与任务图标接线已于 2026-12-04 摘除，`content-parts-renderer.tsx` 已与上游一致）
 
 机械冲突（每次必有，30 秒级）：package.json / Cargo.toml / tauri.conf.json 的 version 三处（保持 1.2.x 线，用户已确认）、
 Cargo.lock / pnpm-lock.yaml（**取上游侧后重新生成，不要手工解**）
