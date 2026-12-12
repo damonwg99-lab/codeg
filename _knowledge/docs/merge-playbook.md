@@ -97,10 +97,13 @@ cargo test --features test-utils --no-run
 - `PlatformDecompositionBridge`、`usePlatform()`、`GoalControlProvider` 组合点是重点合并区
 - 自定义类型变体：`AdaptedContentPart` 的 `decomposition`、`DelegationInjection` 的 `decomposition` 字段
 
-后端：
-- `commands/{knowledge,project,release,file_search,office_tools,...}` 模块
-- `db/service/platform_*`、`db/entities` 平台表
-- `acp/decomposition`、`acp/context_injection.rs`
+后端（v0.54.0 起，模块路径在 crate 里）：
+- 根包：`src-tauri/src/{platform/**、commands/{project,task,knowledge,file_search,branch_board}.rs、
+  web/{handlers/*,router_platform.rs}、invoke_handler.rs（group_platform 分组）}`
+- `crates/codeg-db-schema/src/db/{entities/platform_*, migration/m*_platform_*}`（平台表与迁移）
+- `crates/codeg-core/src/db/service/platform_*`、`crates/codeg-core/src/models/platform_*`（含 `branch_board`）
+- `crates/codeg-acp/src/acp/{decomposition,context_injection}.rs`
+- `apps/codeg-mcp/src/decomposition.rs`（`create_task_decomposition` 的确认文本与工具 schema 条目）
 
 i18n：10 语言 json，自动合并成功率高，合并后靠 pnpm build 兜底。
 
@@ -118,13 +121,33 @@ cargo update -p tauri-plugin-dialog --precise <同上>
 ### 坑 2：lockfile 重新生成不会自动升级
 cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到最新"。
 
+### 坑 3：上游拆成 Cargo workspace 后（v0.52 起）
+二开 Rust 文件若在上游被搬走的目录里，git 会给出"file location conflict"并把我方文件**放到新路径**（stage 2 = ours），
+解决就是 `git add` 新路径。之后要补的：
+1. `src-tauri/Cargo.toml` 的 `[workspace.package] version` 是唯一版本源（根包 `version.workspace = true`）
+2. 新命令注册进 `src-tauri/src/invoke_handler.rs` 的某个 `command_group!`（不再是 lib.rs 里的巨型 `generate_handler!`）
+3. crate 之间不能越层引用：`codeg-acp` 里的二开文件若要访问 db service，写 `codeg_core::db::service::…`
+4. `apps/codeg-mcp` 不依赖任何上层 crate：原来写在 `crate::acp::decomposition` 的工具确认函数要放进 app 自己
+5. sea-orm 2.0 起 `execute`/`query_all` 只收 `&S: StatementBuilder`，裸 `Statement` 用 `execute_raw` / `query_all_raw`
+6. `AppDatabase` 不再 `Clone`：需要所有权时按上游惯用法 `AppDatabase { conn: db.conn.clone() }`
+7. 上游的"冻结迁移清单"测试（`migrations_are_the_released_ones_in_order`）要把二开迁移**按执行顺序**加进去，
+   与二开的"分系列校验"测试并存
+
+### 坑 4：clippy 版本漂移会打红上游代码
+仓库不 pin rust-toolchain，本机 clippy 1.96 会对上游代码报 `nonminimal_bool`（`!x.is_some_and(f)` 等）。
+判定：报错文件全是上游未改动的文件 ⇒ 工具链差异，按建议改写即可（语义等价）。
+
 ### 预存问题（合并前就存在，勿误判为合并引入）：
 1. **前端测试 55+ 确定性失败**：workspace-folder-dialog（26）、sidebar-conversation-list（29+），根因 `usePlatformContext must be used within PlatformProvider` —— 测试没有 PlatformProvider 包裹。
 2. **eslint 全仓 CRLF 错误**（35.9 万条 `Delete ␍`）：Windows 检出行尾配置问题，prettier endOfLine 未配置/检出为 CRLF。
 3. **cargo test 无法运行**：测试 exe 启动即 `0xC0000139` —— 测试 exe 无内嵌 manifest，加载 System32 的 comctl32 v5 缺 `TaskDialogIndirect`（v6 独有导出）；应用 exe 有 Tauri manifest 所以正常。修复方向：build.rs 加 `cargo:rustc-link-arg-tests=/MANIFEST:EMBED` + manifest 文件。**判定手段：临时 worktree 上构建合并前代码做对照实验。**
 4. **大并行编译页面文件不足**：`os error 1455`，且会让构建缓存进入损坏状态（rlib/E0460/E0463 报错连环出现，单 crate 清理无法收敛，只能 cargo clean 全量重建）。预防：`cargo test -j 2` 或调大 Windows 页面文件。
-5. **vitest 全量并行下的偶发失败**：task-settings-dialog、forge-page 单文件跑全部通过，属负载型 flaky。
-6. 自动更新检查失败日志（`[Update] check failed ... damonwg99-lab/codeg`）：应用进程没走代理直连 GitHub，reqwest 只认 HTTP_PROXY/HTTPS_PROXY 环境变量，无功能影响。
+5. **vitest 全量并行下的偶发失败**：task-settings-dialog、forge-page、acp-agent-settings 等单文件跑全部通过，属负载型 flaky。**完整验证时**：全量跑完把失败文件串行复跑一次（`--no-file-parallelism`）再判定。
+6. **本机文件关联会让 `open_in` 测试失败**：`HKCR\.md` 关联到会执行代码的程序（本机是 Terax）时，`runs_code_when_opened` 判定为真，3 个 `local_file_*` 用例红。
+7. **`C:\Program Files\ZCode` 真实安装**会让 `acp::zcode` 的"未安装"用例失败（测试假设该固定路径为空）。
+8. **Windows 符号链接测试**需要开发者模式/管理员权限（OS error 1314）。
+9. **个人助理测试栈溢出**：`codeg-personal-agent` 有 1 个深递归用例在默认栈下 `STATUS_STACK_OVERFLOW`，设 `RUST_MIN_STACK=16777216` 即通过。
+10. 自动更新检查失败日志（`[Update] check failed ... damonwg99-lab/codeg`）：应用进程没走代理直连 GitHub，reqwest 只认 HTTP_PROXY/HTTPS_PROXY 环境变量，无功能影响。
 
 ## 五、降低未来合并痛苦的结构性建议（按性价比排序）
 
@@ -191,6 +214,16 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 用户决策记录：版本保持 1.2.12；接续 v0.49.0 合并分支；快速验证；不推送
 - 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ 10m09s / server `cargo check` ✅ 5m43s / 定向 vitest（15 文件 634 用例）✅ / eslint ✅ / 二开独占 199 文件逐字节一致 ✅ / `[ai-platform]` 16 文件无丢失 ✅
 
+### v0.54.0（2026-12-12，任务 91）
+- 合并基数：f00a427aa（上游 v0.51.1）；上游 **673 commits / 1794 files**（含 0.52.0 / 0.53.0 / 0.54.0）；二开 232 files
+- **上游把 Rust 后端拆成 Cargo workspace**：`src-tauri/src/{acp,db,models,...}` → `crates/codeg-{base,protocol,db-schema,history,macros,extension,core,acp,work,harness,personal-agent}` + `apps/codeg-{cli,mcp,computer-helper}`；根包只剩薄壳与 re-export；`generate_handler!` 拆到 `src-tauri/src/invoke_handler.rs` 的分组里
+- 冲突 59 文件：46 文件位置冲突（二开 12 实体 / 13 迁移 / 12 service / 7 model / 2 acp 随上游迁入 crate）+ 13 内容冲突
+- 用户决策记录：二开 Rust 模块**随上游迁入 crates**；版本合并期保持 1.2.13（审查后升 1.2.14）；release.yml 保留仅 Windows 并**删除上游新增的 build-docker**；完整验证
+- 隐形冲突 8 处：`context_injection` 的 `crate::db::service` → `codeg_core::db::service`；`build_decomposition_confirmation` 迁到 `apps/codeg-mcp/src/decomposition.rs`（codeg-mcp 不依赖 codeg-acp）；sea-orm 2.0 `execute`/`query_all` 改收 `&S`（→ `execute_raw` / `query_all_raw`，5 处）；`AppDatabase` 不再 `Clone`（→ `AppDatabase { conn: db.conn.clone() }`）；companion 测试夹具补上游新字段
+- 测试期望更新：上游"冻结迁移清单"测试加入 13 个 platform 迁移与 FTS 迁移；aux-tabs 期望数组加入 `knowledge_base`；工具字节预算 56500（二开工具 1720→1036 字节）；bubble CSS 测试按行尾归一（Windows CRLF）
+- 验证：`pnpm build` ✅ / 桌面·服务器·apps `cargo check` ✅ / 三档 clippy 全绿 ✅ / 服务器模式 1684 用例（3 个环境型失败）/ codeg-core·work·harness·personal-agent 桌面测试 ✅ / crates+apps 全绿 ✅ / `pnpm test` 15566 用例（17 个全量并行超时，串行复跑 ✅）/ eslint 517 文件 ✅ / crate-boundaries ✅ / tracing-targets 925 文件 ✅ / 二开 141 新增文件全在位 ✅
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.54.0.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
@@ -200,10 +233,16 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 
 ## 七、接入点清单（`[ai-platform]` 标记处 = 冲突时保留二开内容的点）
 
-Rust：lib.rs（mod platform、import 块、manage、generate_handler 注册块）、web/router.rs（一行 merge）、
-app_state.rs（platform_manager + decomposition）、codeg_server.rs（+1 行）、acp/connection.rs（decomposition 4 处 + 工具清单字符串）、
-acp/delegation/companion.rs（feature 2 处）、commands/conversations.rs（删除清理钩子）、db/migration/mod.rs（13 个交错迁移）、
-db/entities/folder.rs（platform_repo 变体）、Cargo.toml（rayon/yaml-rust2 + version）
+Rust（v0.54.0 workspace 化之后的路径）：`src-tauri/src/lib.rs`（`pub mod platform`、manage）、
+`src-tauri/src/invoke_handler.rs`（`group_platform` 分组，命令注册的唯一入口）、
+`src-tauri/src/web/router.rs`（一行 merge 到 `router_platform::platform_routes()`）、
+`app_state.rs`（platform_manager）、`bin/codeg_server.rs`（+1 行）、
+`crates/codeg-acp/src/acp/connection.rs`（decomposition 4 处 + 工具清单字符串）、
+`crates/codeg-acp/src/acp/context_injection.rs`（KB/任务注入）、
+`apps/codeg-mcp/src/companion.rs`（feature 2 处 + 分发）、`apps/codeg-mcp/src/decomposition.rs`（新文件）、
+`commands/conversations.rs`（删除清理钩子）、`crates/codeg-db-schema/src/db/migration/mod.rs`（13 个交错迁移 + 冻结清单）、
+`crates/codeg-db-schema/src/db/entities/folder.rs`（platform_repo 变体）、
+`src-tauri/Cargo.toml`（rayon/yaml-rust2；version 在 `[workspace.package]`）
 
 前端：workspace/layout.tsx（PlatformShellProvider 接线 + FolderLayoutShell，位于 main 的 PersonalAgentProvider 之内）、
 contexts/workbench-route-context.tsx（routeParams/fromRoute/back 叠加在 main 的 lastHomeRoute/store 同步之上）、
@@ -214,7 +253,7 @@ conversations/conversation-detail-panel.tsx（flushPendingTaskLink 1 点）、li
 i18n 10 语言（knowledgeBase / mentionGroupContext）
 （注：任务分解与任务图标接线已于 2026-12-04 摘除，`content-parts-renderer.tsx` 已与上游一致）
 
-机械冲突（每次必有，30 秒级）：package.json / Cargo.toml / tauri.conf.json 的 version 三处（保持 1.2.x 线，用户已确认）、
+机械冲突（每次必有，30 秒级）：package.json / Cargo.toml（`[workspace.package]`）/ tauri.conf.json 的 version 三处（保持 1.2.x 线，用户已确认）、
 Cargo.lock / pnpm-lock.yaml（**取上游侧后重新生成，不要手工解**）
 
 ## 八、用户确认的长期策略（2026-10-25 讨论）
@@ -222,3 +261,5 @@ Cargo.lock / pnpm-lock.yaml（**取上游侧后重新生成，不要手工解**�
 2. **版本号**：维持二开 1.x 版本线不变，接受三处 version 字段的机械冲突
 3. **验证口径**：Windows 上桌面模式 cargo test 只编译不运行（`--no-run`，上游 CI 同款策略），可执行测试由 server/cli 模式承担
 4. **默认验证模式**：增量合并默认快速模式（build + 桌面/服务器 check + 定向 vitest）；三模式 clippy、全量测试、cargo 测试编译仅在改签名 / 大重构 / 发版或合入主线前执行
+5. **2026-12-12（v0.54.0）补充**：上游结构性大改（workspace 化）时用完整验证；`release.yml` 坚持仅 Windows 定制，
+   上游每新增一个依赖 Linux 产物的作业（如 `build-docker`）默认删除，需要时再单独确认
