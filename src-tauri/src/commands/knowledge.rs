@@ -612,7 +612,14 @@ pub async fn start_kb_watch_core(
 ) -> Result<ScanResultInfo, AppCommandError> {
     let result = scan_knowledge_repo_core(db, project_id).await?;
     let kb_dir = ensure_kb_dir(db, project_id).await?;
-    watcher::start_kb_watcher(project_id, &kb_dir, db.clone(), emitter.clone())?;
+    watcher::start_kb_watcher(
+        project_id,
+        &kb_dir,
+        AppDatabase {
+            conn: db.conn.clone(),
+        },
+        emitter.clone(),
+    )?;
     Ok(result)
 }
 

@@ -1,0 +1,11 @@
+//! `codeg-mcp`: the per-launch stdio MCP companion an agent CLI runs to reach
+//! codeg's tools. The JSON-RPC dispatch and tool rendering ([`companion`]) and
+//! the parent-exit watchdog ([`parent_watcher`]) live in this library so they
+//! can be unit-tested without spawning the binary; the wire to the codeg
+//! process is `codeg_protocol::acp::delegation::transport`.
+
+pub mod companion;
+/// [ai-platform] the `create_task_decomposition` acknowledgement text.
+pub mod decomposition;
+pub mod ext_tools;
+pub mod parent_watcher;

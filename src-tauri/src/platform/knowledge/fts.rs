@@ -34,7 +34,7 @@ pub async fn sync_doc_fts(
         "DELETE FROM platform_knowledge_doc_fts WHERE doc_id = ?",
         [doc_id.into()],
     );
-    let _ = conn.execute(delete_sql).await;
+    let _ = conn.execute_raw(delete_sql).await;
 
     // Insert new entry
     let insert_sql = Statement::from_sql_and_values(
@@ -49,7 +49,7 @@ pub async fn sync_doc_fts(
             content.into(),
         ],
     );
-    conn.execute(insert_sql).await.map_err(db_err)?;
+    conn.execute_raw(insert_sql).await.map_err(db_err)?;
     Ok(())
 }
 
@@ -63,7 +63,7 @@ pub async fn delete_doc_fts(
         "DELETE FROM platform_knowledge_doc_fts WHERE doc_id = ?",
         [doc_id.into()],
     );
-    let _ = conn.execute(delete_sql).await;
+    let _ = conn.execute_raw(delete_sql).await;
     Ok(())
 }
 
@@ -116,7 +116,7 @@ pub async fn search_fts(
         [fts_query.into(), project_id.into()],
     );
 
-    let rows = conn.query_all(sql).await.map_err(db_err)?;
+    let rows = conn.query_all_raw(sql).await.map_err(db_err)?;
 
     let mut results = Vec::new();
     let mut seen_ids = std::collections::HashSet::new();

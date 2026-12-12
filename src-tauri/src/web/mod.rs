@@ -2,7 +2,7 @@ pub mod auth;
 pub mod browser_bridge;
 pub mod browser_tunnel;
 pub mod compression;
-pub mod event_bridge;
+pub use codeg_core::web::event_bridge;
 pub mod handlers;
 pub mod port_probe;
 pub mod proxy_auth;
@@ -10,6 +10,7 @@ pub mod router;
 pub mod router_platform;
 pub mod shutdown;
 pub mod socket_inherit;
+pub use codeg_core::web::upload_limit;
 pub mod ws;
 pub mod ws_attach;
 
@@ -906,11 +907,11 @@ pub(crate) async fn do_start_web_server_tauri(
         // The service and access the desktop built at startup, so a CLI
         // reaching this web service and one on the loopback see the same runs.
         cli_runs: app
-            .state::<Arc<crate::cli_run::CliRunService>>()
+            .state::<Arc<crate::cli_run::service::CliRunService>>()
             .inner()
             .clone(),
         cli_access: app
-            .state::<Arc<crate::cli_run::CliAccess>>()
+            .state::<Arc<crate::cli_run::listener::CliAccess>>()
             .inner()
             .clone(),
         db: crate::db::AppDatabase {
@@ -1018,9 +1019,22 @@ pub(crate) async fn do_start_web_server_tauri(
             .state::<crate::update::AppUpdateStateHandle>()
             .inner()
             .clone(),
-        // Platform manager — Cluster A: project / zentao / credential state.
-        // Tauri-side initializes this in `tauri_app::run`; HTTP mirrors the
-        // SAME handle so the two surfaces agree on project state.
+        // The desktop's own switch, so a flip over HTTP moves the one the
+        // extension host follows.
+        extensions_switch: app
+            .state::<crate::commands::experimental::ExtensionsSwitch>()
+            .inner()
+            .clone(),
+        // The desktop's own extension host (built in `setup` before the web
+        // service can start), so both transports drive the same one.
+        extensions: app
+            .state::<Arc<crate::extensions::ExtensionHost>>()
+            .inner()
+            .clone(),
+        // [ai-platform] Platform manager — Cluster A: project / zentao /
+        // credential state. Tauri-side initializes this in `tauri_app::run`;
+        // HTTP mirrors the SAME handle so the two surfaces agree on project
+        // state.
         platform_manager: crate::app_state::default_platform_manager(),
     });
 

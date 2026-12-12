@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest"
  *  tonal patch — not on a card of its own inside it: a json-render card,
  *  or a card codeg draws (`data-pa-surface`: the tidy-ups, the promises'
  *  groups and actions), whose buttons keep their own colours. */
-const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8")
+// Windows checkouts get CRLF for this file (`* text=auto`), and every string
+// below is written with `\n`: normalize so the test reads the same anywhere.
+const css = readFileSync(
+  join(process.cwd(), "src/app/globals.css"),
+  "utf8"
+).replace(/\r\n/g, "\n")
 
 describe("the bubble's buttons", () => {
   it("leave a card codeg draws in a bubble to its buttons' own colours", () => {
