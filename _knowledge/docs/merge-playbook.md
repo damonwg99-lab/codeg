@@ -222,6 +222,7 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 隐形冲突 8 处：`context_injection` 的 `crate::db::service` → `codeg_core::db::service`；`build_decomposition_confirmation` 迁到 `apps/codeg-mcp/src/decomposition.rs`（codeg-mcp 不依赖 codeg-acp）；sea-orm 2.0 `execute`/`query_all` 改收 `&S`（→ `execute_raw` / `query_all_raw`，5 处）；`AppDatabase` 不再 `Clone`（→ `AppDatabase { conn: db.conn.clone() }`）；companion 测试夹具补上游新字段
 - 测试期望更新：上游"冻结迁移清单"测试加入 13 个 platform 迁移与 FTS 迁移；aux-tabs 期望数组加入 `knowledge_base`；工具字节预算 56500（二开工具 1720→1036 字节）；bubble CSS 测试按行尾归一（Windows CRLF）
 - 验证：`pnpm build` ✅ / 桌面·服务器·apps `cargo check` ✅ / 三档 clippy 全绿 ✅ / 服务器模式 1684 用例（3 个环境型失败）/ codeg-core·work·harness·personal-agent 桌面测试 ✅ / crates+apps 全绿 ✅ / `pnpm test` 15566 用例（17 个全量并行超时，串行复跑 ✅）/ eslint 517 文件 ✅ / crate-boundaries ✅ / tracing-targets 925 文件 ✅ / 二开 141 新增文件全在位 ✅
+- 合入：用户测试通过后快进合入 `release/ai-platform` @ 45872a7c1；版本升 `1.2.14`（09152380b）；tag `v1.2.14` 已推送
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.54.0.md`
 
 ### 入口移除（2026-12-04，任务 91）
