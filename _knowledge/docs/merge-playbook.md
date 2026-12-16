@@ -233,6 +233,7 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 测试期望适配 1 处：`aux-panel.test.tsx` 上游新增 chat 页签换位用例，`storedOrder()` 期望加入二开 `knowledge_base`（位于 `session_details` 之后）
 - 用户决策记录：版本保持 `1.2.14`；快速验证；不推送、不合入 `release/ai-platform`，待测试
 - 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / 定向 vitest（aux-panel、aux-tabs、conversation-detail-panel、ai-elements-adapter）✅
+- 合入：用户测试通过后快进合入 `release/ai-platform` @ `8a21ce733`；版本升 `1.2.15`（`7658dad36`）；`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅；`release/ai-platform` 与 tag `v1.2.15` 已推送 origin
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.55.0.md`
 
 ### 入口移除（2026-12-04，任务 91）
