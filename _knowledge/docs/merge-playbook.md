@@ -225,6 +225,16 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 合入：用户测试通过后快进合入 `release/ai-platform` @ 45872a7c1；版本升 `1.2.14`（09152380b）；tag `v1.2.14` 已推送
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.54.0.md`
 
+### v0.55.0（2026-12-16，任务 91）
+- 合并基数：`727d7d390`（上游 v0.54.0）；上游 62 commits / 165 files；二开 253 commits
+- 分支：`release/ai-platform-merge-main-v0.55.0`（自 `release/ai-platform` @ `4b47202bc` 切出），合并提交 `dafa4c026`
+- 冲突仅 4 个机械冲突：version ×3 + Cargo.lock；无代码冲突、无编译隐形冲突
+- 上游重点：chat 轮次/提示词配对重构、Windows 服务器自更新、Files 页签进入 chat 模式（`resolveAuxTabView` 新返回 `showChatTabs` / `filesDisabled`）、folder `~` 展开、inline-code HTTP(S) 链接、性能优化（隐藏 spinner、rAF 轮询）
+- 测试期望适配 1 处：`aux-panel.test.tsx` 上游新增 chat 页签换位用例，`storedOrder()` 期望加入二开 `knowledge_base`（位于 `session_details` 之后）
+- 用户决策记录：版本保持 `1.2.14`；快速验证；不推送、不合入 `release/ai-platform`，待测试
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / 定向 vitest（aux-panel、aux-tabs、conversation-detail-panel、ai-elements-adapter）✅
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.55.0.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
