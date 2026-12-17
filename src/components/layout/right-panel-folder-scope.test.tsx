@@ -24,10 +24,11 @@ vi.mock("@/contexts/platform-context", () => ({
 }))
 
 import {
-  buildGitRepoScopeOptions,
-  GitChangesRepoSwitcher,
-  useChangesRepoScope,
-} from "./git-changes-repo-switcher"
+  buildRightPanelFolderScopeOptions,
+  resetRightPanelFolderScope,
+  RightPanelFolderScopeBar,
+  useRightPanelFolderScope,
+} from "./right-panel-folder-scope"
 
 function folder(id: number, name: string, path: string): FolderDetail {
   return {
@@ -52,6 +53,7 @@ const repoB = folder(3, "repo-b", "D:/Work/multi/repo-b")
 const worktree = folder(4, "repo-a-wt", "D:/Work/repo-a-wt")
 
 beforeEach(() => {
+  resetRightPanelFolderScope()
   state.allFolders = [root, repoA, repoB, worktree]
   state.platform = {
     activeProject: { folderId: root.id },
@@ -59,9 +61,9 @@ beforeEach(() => {
   }
 })
 
-describe("buildGitRepoScopeOptions", () => {
+describe("buildRightPanelFolderScopeOptions", () => {
   it("puts the active folder first and appends project repos (including when the root is not a repo)", () => {
-    const options = buildGitRepoScopeOptions(root, state.allFolders, [
+    const options = buildRightPanelFolderScopeOptions(root, state.allFolders, [
       { folderId: repoA.id },
       { folderId: repoB.id },
     ])
@@ -74,7 +76,7 @@ describe("buildGitRepoScopeOptions", () => {
   })
 
   it("keeps the active worktree as the default and still offers the project root and repos", () => {
-    const options = buildGitRepoScopeOptions(
+    const options = buildRightPanelFolderScopeOptions(
       worktree,
       state.allFolders,
       [{ folderId: repoA.id }, { folderId: repoB.id }],
@@ -90,7 +92,7 @@ describe("buildGitRepoScopeOptions", () => {
 
   it("deduplicates a project root registered under another folder row by path", () => {
     const rootAlias = folder(9, "root-alias", "D:/Work/multi/")
-    const options = buildGitRepoScopeOptions(
+    const options = buildRightPanelFolderScopeOptions(
       root,
       [...state.allFolders, rootAlias],
       [{ folderId: rootAlias.id }, { folderId: repoA.id }],
@@ -100,15 +102,24 @@ describe("buildGitRepoScopeOptions", () => {
   })
 
   it("returns only the active folder when there is no project context", () => {
-    const options = buildGitRepoScopeOptions(root, state.allFolders, [])
+    const options = buildRightPanelFolderScopeOptions(
+      root,
+      state.allFolders,
+      []
+    )
+    expect(options.map((o) => o.folder.id)).toEqual([root.id])
+  })
+
+  it("tolerates a missing allFolders snapshot", () => {
+    const options = buildRightPanelFolderScopeOptions(root, undefined, [])
     expect(options.map((o) => o.folder.id)).toEqual([root.id])
   })
 })
 
-describe("useChangesRepoScope", () => {
+describe("useRightPanelFolderScope", () => {
   it("defaults to the active folder, switches locally, and resets when the active folder changes", () => {
     const { result, rerender } = renderHook(
-      ({ activeFolder }) => useChangesRepoScope(activeFolder),
+      ({ activeFolder }) => useRightPanelFolderScope(activeFolder),
       { initialProps: { activeFolder: root as FolderDetail | null } }
     )
 
@@ -123,6 +134,7 @@ describe("useChangesRepoScope", () => {
       result.current.selectFolder(repoA)
     })
     expect(result.current.targetFolder?.id).toBe(repoA.id)
+    expect(result.current.isOverridden).toBe(true)
 
     // Same active folder: the local selection sticks.
     rerender({ activeFolder: root })
@@ -137,17 +149,58 @@ describe("useChangesRepoScope", () => {
     rerender({ activeFolder: root })
     expect(result.current.targetFolder?.id).toBe(root.id)
   })
+
+  it("shares the pick across tabs and lets a late-mounted tab adopt it", () => {
+    const changes = renderHook(() => useRightPanelFolderScope(root))
+    const commits = renderHook(() => useRightPanelFolderScope(root))
+
+    act(() => {
+      changes.result.current.selectFolder(repoA)
+    })
+    expect(changes.result.current.targetFolder?.id).toBe(repoA.id)
+    expect(commits.result.current.targetFolder?.id).toBe(repoA.id)
+
+    // A tab mounting for the first time under the same active folder adopts
+    // the shared pick instead of clearing it.
+    const files = renderHook(() => useRightPanelFolderScope(root))
+    expect(files.result.current.targetFolder?.id).toBe(repoA.id)
+  })
+
+  it("clears the shared pick when selecting the active folder", () => {
+    const { result } = renderHook(() => useRightPanelFolderScope(root))
+    act(() => {
+      result.current.selectFolder(repoA)
+    })
+    act(() => {
+      result.current.selectFolder(root)
+    })
+    expect(result.current.targetFolder?.id).toBe(root.id)
+    expect(result.current.isOverridden).toBe(false)
+  })
+
+  it("followActiveFolder clears a manual pick (used by file-tree reveal)", () => {
+    const { result } = renderHook(() => useRightPanelFolderScope(root))
+    act(() => {
+      result.current.selectFolder(repoA)
+    })
+    expect(result.current.isOverridden).toBe(true)
+    act(() => {
+      result.current.followActiveFolder()
+    })
+    expect(result.current.targetFolder?.id).toBe(root.id)
+    expect(result.current.isOverridden).toBe(false)
+  })
 })
 
-describe("GitChangesRepoSwitcher", () => {
+describe("RightPanelFolderScopeBar", () => {
   it("renders the target repo name when there is more than one option", () => {
-    const options = buildGitRepoScopeOptions(root, state.allFolders, [
+    const options = buildRightPanelFolderScopeOptions(root, state.allFolders, [
       { folderId: repoA.id },
       { folderId: repoB.id },
     ])
     const { rerender } = render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <GitChangesRepoSwitcher
+        <RightPanelFolderScopeBar
           options={options}
           targetFolder={root}
           onSelect={() => {}}
@@ -161,8 +214,8 @@ describe("GitChangesRepoSwitcher", () => {
 
     rerender(
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <GitChangesRepoSwitcher
-          options={buildGitRepoScopeOptions(repoB, state.allFolders, [
+        <RightPanelFolderScopeBar
+          options={buildRightPanelFolderScopeOptions(repoB, state.allFolders, [
             { folderId: repoA.id },
             { folderId: repoB.id },
           ])}
@@ -175,10 +228,14 @@ describe("GitChangesRepoSwitcher", () => {
   })
 
   it("stays hidden for a single repo", () => {
-    const options = buildGitRepoScopeOptions(root, state.allFolders, [])
+    const options = buildRightPanelFolderScopeOptions(
+      root,
+      state.allFolders,
+      []
+    )
     render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <GitChangesRepoSwitcher
+        <RightPanelFolderScopeBar
           options={options}
           targetFolder={root}
           onSelect={() => {}}

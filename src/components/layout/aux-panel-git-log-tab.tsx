@@ -91,6 +91,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
 import { GitLogCommitMessage } from "@/components/layout/git-log-commit-message"
 import { GitLogBranchFilterList } from "@/components/layout/git-log-branch-filter-list"
+import {
+  RightPanelFolderScopeBar,
+  useRightPanelFolderScope,
+} from "@/components/layout/right-panel-folder-scope"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import { RemoteManageDialog } from "@/components/layout/remote-manage-dialog"
 import { subscribe } from "@/lib/platform"
@@ -106,6 +110,7 @@ import {
 } from "@/hooks/use-git-quick-actions"
 import {
   getGitBranch,
+  getGitHead,
   gitCommitBranches,
   gitCommitFiles,
   gitCurrentUser,
@@ -1292,16 +1297,29 @@ export function GitLogTab() {
   // transition a frame later instead of janking the switch (see the file-tree /
   // changes tabs). Path-keyed effects ride the deferred folder.
   const { activeFolder } = useActiveFolder()
-  const folder = useDeferredValue(activeFolder)
-  // True while the deferred render lags a cross-folder switch. During that gap we
-  // render the loading skeleton (below) instead of the PREVIOUS folder's commit
-  // rows: besides keeping the heavy rebuild off the switch commit, unmounting
+  const repoScope = useRightPanelFolderScope(activeFolder)
+  const liveFolder = repoScope.targetFolder
+  const folder = useDeferredValue(liveFolder)
+  // True while the deferred render lags a sibling-repo switch. During that gap
+  // we render the loading skeleton (below) instead of the PREVIOUS repo's
+  // commit rows: besides keeping the heavy rebuild off the switch, unmounting
   // those rows closes any open row ContextMenu (which portals outside this
-  // subtree) so a click can't route a commit diff / file opener to the NEW active
+  // subtree) so a click can't route a commit diff / file opener to the NEW
   // folder (openers default to it when folderId is omitted — see
   // resolveTargetFolder). Clears the instant the deferred render catches up.
-  const folderStale = activeFolder?.id !== folder?.id
+  const folderStale = liveFolder?.id !== folder?.id
   const { openCommitDiff, openFilePreview } = useWorkspaceActions()
+  // Openers default to the global active folder, which may differ from the
+  // repo scoped to this tab. Pin them to the scoped target folder.
+  const openTargetCommitDiff = useCallback(
+    (commit: string, path?: string, message?: string) =>
+      openCommitDiff(commit, path, message, { folderId: folder?.id }),
+    [folder?.id, openCommitDiff]
+  )
+  const openTargetFilePreview = useCallback(
+    (path: string) => openFilePreview(path, { folderId: folder?.id }),
+    [folder?.id, openFilePreview]
+  )
   const workspaceState = useWorkspaceStateStore(folder?.path ?? null)
   const isGitRepo = workspaceState.isGitRepo
   const [entries, setEntries] = useState<GitLogEntry[]>([])
@@ -1434,8 +1452,36 @@ export function GitLogTab() {
   // pending request's finally still clears its loading flag (no latch).
   const filesGenRef = useRef(0)
 
+  // Clear the previous repo's commit rows and per-commit caches synchronously
+  // when the target folder changes (same render-adjustment pattern as the
+  // persisted branch/author selection above). Waiting for the fetchLog effect
+  // leaves one painted frame of the old repo's commits, and commit hashes are
+  // not globally unique across sub-repos, so stale cache entries could leak.
+  const [viewFolderPath, setViewFolderPath] = useState<string | null>(null)
+  const currentViewFolderPath = folder?.path ?? null
+  if (currentViewFolderPath !== viewFolderPath) {
+    setViewFolderPath(currentViewFolderPath)
+    setEntries([])
+    entriesRef.current = []
+    setHasMore(false)
+    hasMoreRef.current = false
+    setError(null)
+    setNotAGitRepo(false)
+    setLoading(true)
+    setOpenByCommit({})
+    setBranchesByCommit({})
+    setBranchesLoading({})
+    setBranchesError({})
+    setFilesByCommit({})
+    setFilesLoading({})
+    setFilesError({})
+    logGenRef.current++
+    filesGenRef.current++
+    fetchingRef.current = false
+  }
+
   // Close the create-branch / reset / manage-remotes dialogs the instant the
-  // ACTIVE folder changes (keyed on the live id, not the deferred `folder`) so a
+  // scoped folder changes (keyed on the live id, not the deferred `folder`) so a
   // dialog opened under the previous folder can't create-branch / reset / rewrite
   // remotes against the new one after the deferred render settles. The
   // branch/author selection is NOT reset here — it's restored per folder during
@@ -1446,7 +1492,7 @@ export function GitLogTab() {
     setNewBranchTarget(null)
     setResetTarget(null)
     setManageRemotesOpen(false)
-  }, [activeFolder?.id])
+  }, [liveFolder?.id])
 
   const pushStatusLabels = useMemo(
     () => ({
@@ -1996,6 +2042,42 @@ export function GitLogTab() {
   // poll — rather than `branches`, which fetchFolders also seeds from a possibly
   // stale DB column, and which collapses "detached" and "not polled yet" into
   // the same null.
+  //
+  // The global poll only covers the active folder. When this tab is viewing a
+  // sibling repo through the shared right-panel scope, poll that repo's HEAD
+  // locally with the same cadence so external checkouts still refresh it.
+  const localHeadFolderId =
+    liveFolder && activeFolder && liveFolder.id !== activeFolder.id
+      ? liveFolder.id
+      : null
+  const localHeadFolderPath =
+    localHeadFolderId != null ? (liveFolder?.path ?? null) : null
+  const [localHead, setLocalHead] = useState<{
+    folderId: number
+    signature: string | null
+  } | null>(null)
+  useEffect(() => {
+    if (localHeadFolderId == null || !localHeadFolderPath) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const poll = async () => {
+      try {
+        const head = await getGitHead(localHeadFolderPath)
+        if (cancelled) return
+        const signature = head.is_repo ? (head.branch ?? head.short_sha) : null
+        setLocalHead({ folderId: localHeadFolderId, signature })
+        timer = setTimeout(poll, head.is_repo ? 10_000 : 60_000)
+      } catch {
+        if (!cancelled) timer = setTimeout(poll, 60_000)
+      }
+    }
+    void poll()
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
+  }, [localHeadFolderId, localHeadFolderPath])
+
   const polledHead = useAppWorkspaceStore((s) =>
     folder ? (s.gitHeads.get(folder.id) ?? null) : null
   )
@@ -2004,9 +2086,13 @@ export function GitLogTab() {
   // detached→another-commit checkouts would otherwise be invisible). null while
   // the folder is unpolled / not a repo — never compared against.
   const polledHeadSignature =
-    polledHead?.is_repo === true
-      ? (polledHead.branch ?? polledHead.short_sha)
-      : null
+    localHeadFolderId != null
+      ? localHead && localHead.folderId === folder?.id
+        ? localHead.signature
+        : null
+      : polledHead?.is_repo === true
+        ? (polledHead.branch ?? polledHead.short_sha)
+        : null
   const lastPolledHeadRef = useRef<{
     folderId: number
     signature: string | null
@@ -2110,6 +2196,15 @@ export function GitLogTab() {
   // reopen re-reads the list asynchronously, so a Save landing before that read
   // resolves would delete/rewrite B's remotes from A's drafts. Remounting drops
   // the drafts with the folder they belong to.
+  const repoSwitcher = (
+    <RightPanelFolderScopeBar
+      options={repoScope.options}
+      targetFolder={liveFolder}
+      isOverridden={repoScope.isOverridden}
+      onSelect={repoScope.selectFolder}
+    />
+  )
+
   const remoteManageDialog = (
     <RemoteManageDialog
       key={folder.path}
@@ -2125,6 +2220,7 @@ export function GitLogTab() {
   if (loading || folderStale) {
     return (
       <div className="flex h-full min-h-0 flex-col">
+        {repoSwitcher}
         <LogHeader
           branchList={branchList}
           currentBranch={currentBranch}
@@ -2167,32 +2263,39 @@ export function GitLogTab() {
 
   if (!isGitRepo || notAGitRepo) {
     return (
-      <ScrollArea className="h-full px-3 py-3">
-        <div className="flex flex-col items-center justify-center min-h-full gap-1 p-6 text-center">
-          <GitBranch className="size-5 text-muted-foreground/60" aria-hidden />
-          <p className="text-sm font-medium">{t("notAGitRepoTitle")}</p>
-          <p className="text-xs text-muted-foreground">
-            {t("notAGitRepoHint")}
-          </p>
-          {isGitRepo && (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="mt-2"
-              onClick={() => {
-                void fetchLog()
-              }}
-            >
-              {t("retry")}
-            </Button>
-          )}
-        </div>
-      </ScrollArea>
+      <div className="flex h-full min-h-0 flex-col">
+        {repoSwitcher}
+        <ScrollArea className="h-full min-h-0 flex-1 px-3 py-3">
+          <div className="flex flex-col items-center justify-center min-h-full gap-1 p-6 text-center">
+            <GitBranch
+              className="size-5 text-muted-foreground/60"
+              aria-hidden
+            />
+            <p className="text-sm font-medium">{t("notAGitRepoTitle")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("notAGitRepoHint")}
+            </p>
+            {isGitRepo && (
+              <Button
+                variant="ghost"
+                size="xs"
+                className="mt-2"
+                onClick={() => {
+                  void fetchLog()
+                }}
+              >
+                {t("retry")}
+              </Button>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
     )
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {repoSwitcher}
       <LogHeader
         branchList={branchList}
         currentBranch={currentBranch}
@@ -2457,8 +2560,10 @@ export function GitLogTab() {
                                         commitHash={entry.full_hash}
                                         files={commitFiles}
                                         folderName={folderName}
-                                        onOpenCommitDiff={openCommitDiff}
-                                        onOpenFilePreview={openFilePreview}
+                                        onOpenCommitDiff={openTargetCommitDiff}
+                                        onOpenFilePreview={
+                                          openTargetFilePreview
+                                        }
                                       />
                                     ) : (
                                       <div className="space-y-1">
@@ -2517,7 +2622,7 @@ export function GitLogTab() {
                             </ContextMenuItem>
                             <ContextMenuItem
                               onSelect={() => {
-                                void openCommitDiff(
+                                void openTargetCommitDiff(
                                   entry.full_hash,
                                   undefined,
                                   entry.message

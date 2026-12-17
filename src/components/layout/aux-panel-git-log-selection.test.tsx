@@ -119,11 +119,25 @@ vi.mock("@/hooks/use-git-quick-actions", () => ({
   }),
 }))
 
-vi.mock("@/stores/app-workspace-store", () => ({
-  useAppWorkspaceStore: (
-    selector: (state: { gitHeads: Map<number, unknown> }) => unknown
-  ) => selector({ gitHeads: new Map() }),
-}))
+vi.mock("@/stores/app-workspace-store", () => {
+  const mockState = {
+    gitHeads: new Map<number, unknown>(),
+    conversations: [],
+    folders: [],
+    allFolders: [],
+  }
+  type MockState = {
+    gitHeads: Map<number, unknown>
+    conversations: unknown[]
+    folders: unknown[]
+    allFolders: unknown[]
+  }
+  const useAppWorkspaceStore = (selector: (state: MockState) => unknown) =>
+    selector(mockState)
+  useAppWorkspaceStore.getState = () => mockState
+  useAppWorkspaceStore.subscribe = () => () => {}
+  return { useAppWorkspaceStore }
+})
 
 vi.mock("@/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform")>()),

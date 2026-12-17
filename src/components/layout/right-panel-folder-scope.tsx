@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Check, ChevronDown, GitBranch } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { create } from "zustand"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -15,7 +16,7 @@ import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
 import type { FolderDetail } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-export interface GitRepoScopeOption {
+export interface RightPanelFolderScopeOption {
   folder: FolderDetail
   name: string
 }
@@ -40,21 +41,23 @@ function folderDisplayName(folder: FolderDetail): string {
 }
 
 /**
- * Build the repositories a changes tab may scope itself to: the active folder
- * (always first, so worktrees and plain folders keep working), the project
- * root, and the project's registered sub-repos. Pure and deduplicated by folder
- * id AND normalized path, mirroring the top-bar RepoSelector.
+ * Build the folders a right-panel content tab may scope itself to: the active
+ * folder (always first, so worktrees and plain folders keep working), the
+ * project root, and the project's registered sub-repos. Pure and deduplicated
+ * by folder id AND normalized path, mirroring the top-bar RepoSelector.
  */
-export function buildGitRepoScopeOptions(
+export function buildRightPanelFolderScopeOptions(
   activeFolder: FolderDetail | null,
-  allFolders: readonly FolderDetail[],
+  allFolders: readonly FolderDetail[] | null | undefined,
   projectRepos: readonly ProjectRepoFolderRef[],
   projectRootFolderId?: number | null
-): GitRepoScopeOption[] {
-  const options: GitRepoScopeOption[] = []
+): RightPanelFolderScopeOption[] {
+  const options: RightPanelFolderScopeOption[] = []
   const seenIds = new Set<number>()
   const seenPaths = new Set<string>()
-  const foldersById = new Map(allFolders.map((folder) => [folder.id, folder]))
+  const foldersById = new Map(
+    (allFolders ?? []).map((folder) => [folder.id, folder])
+  )
 
   const pushFolder = (folder: FolderDetail | null | undefined) => {
     if (!folder || folder.id == null) return
@@ -79,16 +82,55 @@ export function buildGitRepoScopeOptions(
   return options
 }
 
+interface FolderScopeStoreState {
+  /** The global active folder the local pick was made under. */
+  activeFolderId: number | null
+  /** The locally picked folder, or null while following the active folder. */
+  selectedFolderId: number | null
+}
+
+const useFolderScopeStore = create<FolderScopeStoreState>()(() => ({
+  activeFolderId: null,
+  selectedFolderId: null,
+}))
+
+function selectFolderScope(activeFolderId: number | null, folderId: number) {
+  useFolderScopeStore.setState({
+    activeFolderId,
+    selectedFolderId: folderId,
+  })
+}
+
+function clearFolderScope() {
+  const state = useFolderScopeStore.getState()
+  if (state.activeFolderId === null && state.selectedFolderId === null) return
+  useFolderScopeStore.setState({
+    activeFolderId: null,
+    selectedFolderId: null,
+  })
+}
+
+/** Test helper: drop any shared right-panel folder pick. */
+export function resetRightPanelFolderScope() {
+  useFolderScopeStore.setState({
+    activeFolderId: null,
+    selectedFolderId: null,
+  })
+}
+
 /**
- * Local repo scope for the changes tab. Selecting a repo only changes this
- * tab's target folder; the global active folder is untouched. The selection
- * is scoped to the active folder, so switching the global active folder
- * returns the changes tab to following it.
+ * Shared folder/repo scope for the right panel's folder-content tabs
+ * (files / changes / commits). Selecting a folder affects every participating
+ * tab at once and never mutates the global active folder. The pick is scoped
+ * to the active folder: when the global active folder changes, the tabs return
+ * to following it.
  */
-export function useChangesRepoScope(activeFolder: FolderDetail | null): {
+export function useRightPanelFolderScope(activeFolder: FolderDetail | null): {
   targetFolder: FolderDetail | null
-  options: GitRepoScopeOption[]
+  options: RightPanelFolderScopeOption[]
   selectFolder: (folder: FolderDetail) => void
+  followActiveFolder: () => void
+  isOverridden: boolean
 } {
   const platform = usePlatformOptional()
   const allFolders = useAppWorkspaceStore((s) => s.allFolders)
@@ -97,7 +139,7 @@ export function useChangesRepoScope(activeFolder: FolderDetail | null): {
 
   const options = useMemo(
     () =>
-      buildGitRepoScopeOptions(
+      buildRightPanelFolderScopeOptions(
         activeFolder,
         allFolders,
         projectRepos,
@@ -107,54 +149,81 @@ export function useChangesRepoScope(activeFolder: FolderDetail | null): {
   )
 
   const activeFolderId = activeFolder?.id ?? null
-  const [selection, setSelection] = useState<{
-    activeFolderId: number | null
-    folderId: number
-  } | null>(null)
+  // A newly mounted tab (lazy tab first view, panel reopened) must adopt the
+  // shared pick made under the SAME active folder; only an actual active-folder
+  // change clears it. Track the observed active id per hook instance.
+  const [observedActiveFolderId, setObservedActiveFolderId] = useState<
+    number | null
+  >(activeFolderId)
+  const activeFolderChanged = observedActiveFolderId !== activeFolderId
+  if (activeFolderChanged) {
+    setObservedActiveFolderId(activeFolderId)
+  }
 
-  // Clear the local selection whenever the global active folder changes, so
-  // returning to a previous folder later follows it again instead of reviving
-  // an old pick from the first visit.
+  const storedSelectedFolderId = useFolderScopeStore((s) =>
+    s.activeFolderId === activeFolderId ? s.selectedFolderId : null
+  )
+  const selectedFolderId = activeFolderChanged ? null : storedSelectedFolderId
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelection(null)
+    const state = useFolderScopeStore.getState()
+    if (
+      state.selectedFolderId != null &&
+      state.activeFolderId !== activeFolderId
+    ) {
+      clearFolderScope()
+    }
   }, [activeFolderId])
 
-  // Still guard synchronously during the render before that effect runs.
-  const selectedFolderId =
-    selection && selection.activeFolderId === activeFolderId
-      ? selection.folderId
-      : null
-
   const targetFolder = useMemo(() => {
+    if (!activeFolder) return null
     if (selectedFolderId == null) return activeFolder
-    const selected = options.find(
-      (option) => option.folder.id === selectedFolderId
+    return (
+      options.find((option) => option.folder.id === selectedFolderId)?.folder ??
+      activeFolder
     )
-    return selected?.folder ?? activeFolder
   }, [activeFolder, options, selectedFolderId])
 
   const selectFolder = useCallback(
     (folder: FolderDetail) => {
-      setSelection({ activeFolderId, folderId: folder.id })
+      if (folder.id === activeFolderId) {
+        clearFolderScope()
+        return
+      }
+      selectFolderScope(activeFolderId, folder.id)
     },
     [activeFolderId]
   )
 
-  return { targetFolder, options, selectFolder }
+  const followActiveFolder = useCallback(() => {
+    clearFolderScope()
+  }, [])
+
+  return {
+    targetFolder,
+    options,
+    selectFolder,
+    followActiveFolder,
+    isOverridden:
+      selectedFolderId != null &&
+      targetFolder != null &&
+      targetFolder.id !== activeFolderId,
+  }
 }
 
-interface GitChangesRepoSwitcherProps {
-  options: GitRepoScopeOption[]
+interface RightPanelFolderScopeBarProps {
+  options: RightPanelFolderScopeOption[]
   targetFolder: FolderDetail | null
+  isOverridden?: boolean
   onSelect: (folder: FolderDetail) => void
 }
 
-export function GitChangesRepoSwitcher({
+export function RightPanelFolderScopeBar({
   options,
   targetFolder,
+  isOverridden = false,
   onSelect,
-}: GitChangesRepoSwitcherProps) {
+}: RightPanelFolderScopeBarProps) {
   const t = useTranslations("Platform")
 
   if (options.length <= 1 || !targetFolder) return null
@@ -178,6 +247,12 @@ export function GitChangesRepoSwitcher({
             <span className="min-w-0 flex-1 truncate text-left">
               {targetName}
             </span>
+            {isOverridden && (
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-primary"
+                aria-hidden
+              />
+            )}
             <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
           </Button>
         </DropdownMenuTrigger>

@@ -31,6 +31,10 @@ import { useWorkspaceStateStore } from "@/hooks/use-workspace-state-store"
 import { detectPlatform } from "@/hooks/use-platform"
 import { findOwningFolder } from "@/lib/file-open-target"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
+import {
+  RightPanelFolderScopeBar,
+  useRightPanelFolderScope,
+} from "@/components/layout/right-panel-folder-scope"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import { WorkspaceUploadDialog } from "@/components/layout/workspace-upload-dialog"
 import { OpenInSubContent } from "@/components/layout/open-in-menu"
@@ -1149,22 +1153,48 @@ export function FileTreeTab() {
   // fetch effects) rides the deferred folder; same-path metadata churn is a
   // no-op since the tree derives from the store snapshot, not folder identity.
   const { activeFolder } = useActiveFolder()
-  const folder = useDeferredValue(activeFolder)
-  // True while the deferred render lags a cross-folder switch. During that gap we
-  // render the loading skeleton (below) instead of the PREVIOUS folder's tree:
-  // besides keeping the heavy rebuild off the switch commit, unmounting those
+  const repoScope = useRightPanelFolderScope(activeFolder)
+  const {
+    isOverridden: scopeIsOverridden,
+    followActiveFolder: followActiveFolderScope,
+  } = repoScope
+  const liveFolder = repoScope.targetFolder
+  const folder = useDeferredValue(liveFolder)
+  // True while the deferred render lags a sibling-folder switch. During that
+  // gap we render the loading skeleton (below) instead of the PREVIOUS folder's
+  // tree: besides keeping the heavy rebuild off the switch, unmounting those
   // rows closes any open row ContextMenu (which portals outside this subtree) so
-  // a click can't route an opener to the NEW active folder (openers default to it
-  // when folderId is omitted — see resolveTargetFolder) and open/diff a
-  // same-named file under the wrong folder. Also gates the reveal effect below.
-  // Clears the instant the deferred render catches up.
-  const folderStale = activeFolder?.id !== folder?.id
+  // a click can't route an opener to the NEW folder (openers default to it when
+  // folderId is omitted — see resolveTargetFolder) and open/diff a same-named
+  // file under the wrong folder. Also gates the reveal effect below. Clears the
+  // instant the deferred render catches up.
+  const folderStale = liveFolder?.id !== folder?.id
   const tabs = useTabStore((s) => s.tabs)
   const activeTabId = useTabStore((s) => s.activeTabId)
   const { createTerminalInDirectory } = useTerminalContext()
   const { activeFilePath } = useWorkspaceFileTabs()
   const { openBranchDiff, openFilePreview, openWorkingTreeDiff } =
     useWorkspaceActions()
+  // Openers default to the global active folder, which may differ from the
+  // folder scoped to the right panel. Pin them to the scoped target folder.
+  const openTargetFilePreview = useCallback(
+    (path: string, options?: Parameters<typeof openFilePreview>[1]) =>
+      openFilePreview(path, { ...options, folderId: folder?.id }),
+    [folder?.id, openFilePreview]
+  )
+  const openTargetWorkingTreeDiff = useCallback(
+    (path?: string, options?: Parameters<typeof openWorkingTreeDiff>[1]) =>
+      openWorkingTreeDiff(path, { ...options, folderId: folder?.id }),
+    [folder?.id, openWorkingTreeDiff]
+  )
+  const openTargetBranchDiff = useCallback(
+    (
+      branch: string,
+      path?: string,
+      options?: { mode?: "default" | "overview"; folderId?: number }
+    ) => openBranchDiff(branch, path, { ...options, folderId: folder?.id }),
+    [folder?.id, openBranchDiff]
+  )
   // File tab paths are absolute; the tree's node paths are relative to
   // THIS panel's folder — derive the relative form (undefined when the
   // active file lives outside this folder, which correctly unselects).
@@ -1349,10 +1379,17 @@ export function FileTreeTab() {
   // Handle pending reveal path: expand all ancestor directories once tree is loaded
   const hasNodes = nodes.length > 0
   useEffect(() => {
+    // A reveal path is relative to the global active folder (search dialog).
+    // Return the scope to it first, then wait for the tree to settle.
+    if (!pendingRevealPath) return
+    if (scopeIsOverridden) {
+      followActiveFolderScope()
+      return
+    }
     // Skip while the deferred tree still lags the active folder — consuming the
     // reveal now would expand it against the PREVIOUS folder's tree (a no-op that
     // drops the request). Re-runs once folderStale clears on the settled tree.
-    if (!pendingRevealPath || !hasNodes || folderStale) return
+    if (!hasNodes || folderStale) return
     consumePendingRevealPath()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- consumes a one-shot reveal request from the workspace store
     setExpandedPaths((prev) => {
@@ -1366,7 +1403,14 @@ export function FileTreeTab() {
       next.add(pendingRevealPath)
       return next
     })
-  }, [pendingRevealPath, consumePendingRevealPath, hasNodes, folderStale])
+  }, [
+    pendingRevealPath,
+    consumePendingRevealPath,
+    hasNodes,
+    folderStale,
+    scopeIsOverridden,
+    followActiveFolderScope,
+  ])
 
   const activeSessionTabId = useMemo(() => {
     const activeTab = tabs.find((tab) => tab.id === activeTabId)
@@ -1762,12 +1806,12 @@ export function FileTreeTab() {
       // clicked row (which may unmount on lazy-load / git refresh).
       treeContainerRef.current?.focus({ preventScroll: true })
       if (!filePathSet.has(path)) return
-      void openFilePreview(path)
+      void openTargetFilePreview(path)
       // On mobile the file tree lives in a Drawer overlay — close it so the
       // opened file is visible in the main pane.
       if (isMobile) setAuxOpen(false)
     },
-    [filePathSet, openFilePreview, isMobile, setAuxOpen]
+    [filePathSet, openTargetFilePreview, isMobile, setAuxOpen]
   )
 
   // ─── File-tree keyboard navigation (IDEA-style project tree) ───
@@ -1841,7 +1885,7 @@ export function FileTreeTab() {
           break
         case "open":
           focusTreeRow(action.path)
-          void openFilePreview(action.path)
+          void openTargetFilePreview(action.path)
           break
         case "noop":
           break
@@ -1854,7 +1898,7 @@ export function FileTreeTab() {
       expandTreePath,
       collapseTreePath,
       toggleTreePath,
-      openFilePreview,
+      openTargetFilePreview,
     ]
   )
 
@@ -2291,7 +2335,7 @@ export function FileTreeTab() {
     setCompareCurrentBranch(null)
     setCompareBranchLoading(false)
     resetDirectoryGitActionDialog()
-  }, [activeFolder?.id, resetDirectoryGitActionDialog])
+  }, [liveFolder?.id, resetDirectoryGitActionDialog])
 
   const openDirectoryGitActionDialog = useCallback(
     async (action: DirectoryGitAction, target: FileActionTarget) => {
@@ -2836,11 +2880,11 @@ export function FileTreeTab() {
       setComparing(true)
       try {
         if (compareTarget.kind === "dir") {
-          await openBranchDiff(nextBranch, compareTarget.path, {
+          await openTargetBranchDiff(nextBranch, compareTarget.path, {
             mode: "overview",
           })
         } else {
-          await openBranchDiff(nextBranch, compareTarget.path)
+          await openTargetBranchDiff(nextBranch, compareTarget.path)
         }
         setCompareTarget(null)
         setCompareBranchFilter("")
@@ -2849,7 +2893,7 @@ export function FileTreeTab() {
         setComparing(false)
       }
     },
-    [compareTarget, comparing, openBranchDiff]
+    [compareTarget, comparing, openTargetBranchDiff]
   )
 
   const rootNodeName = useMemo(() => {
@@ -2878,41 +2922,57 @@ export function FileTreeTab() {
     return <AuxPanelNoFolderEmpty />
   }
 
+  const repoSwitcher = (
+    <RightPanelFolderScopeBar
+      options={repoScope.options}
+      targetFolder={liveFolder}
+      isOverridden={repoScope.isOverridden}
+      onSelect={repoScope.selectFolder}
+    />
+  )
+
   // `folderStale` forces the skeleton over the previous folder's tree while the
   // deferred render catches up to the switch (its nodes are still loaded, so the
   // `nodes.length === 0` guard alone wouldn't — see the declaration above).
   if (folderStale || (loading && nodes.length === 0)) {
     return (
-      <div className="p-3 space-y-2">
-        <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="h-4 w-1/2 ml-4" />
-        <Skeleton className="h-4 w-2/3 ml-4" />
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-4 w-3/4 ml-4" />
+      <div className="flex h-full min-h-0 flex-col">
+        {repoSwitcher}
+        <div className="p-3 space-y-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-1/2 ml-4" />
+          <Skeleton className="h-4 w-2/3 ml-4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-3/4 ml-4" />
+        </div>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-3 text-xs text-destructive">
-        <p>{error}</p>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="mt-2"
-          onClick={() => {
-            void fetchTree()
-          }}
-        >
-          {t("retry")}
-        </Button>
+      <div className="flex h-full min-h-0 flex-col">
+        {repoSwitcher}
+        <div className="p-3 text-xs text-destructive">
+          <p>{error}</p>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="mt-2"
+            onClick={() => {
+              void fetchTree()
+            }}
+          >
+            {t("retry")}
+          </Button>
+        </div>
       </div>
     )
   }
 
   return (
     <div className="flex flex-col h-full">
+      {repoSwitcher}
       {workspaceState.degraded && (
         <WorkspaceDegradedBanner onRetry={workspaceState.restart} />
       )}
@@ -2974,13 +3034,13 @@ export function FileTreeTab() {
                             ancestorGitignoreIgnored={false}
                             ancestorUntracked={false}
                             onOpenFilePreview={(path) => {
-                              void openFilePreview(path)
+                              void openTargetFilePreview(path)
                             }}
                             onOpenFileDiff={(path) => {
-                              void openWorkingTreeDiff(path)
+                              void openTargetWorkingTreeDiff(path)
                             }}
                             onOpenDirDiff={(path) => {
-                              void openWorkingTreeDiff(path, {
+                              void openTargetWorkingTreeDiff(path, {
                                 mode: "overview",
                               })
                             }}
@@ -3043,7 +3103,7 @@ export function FileTreeTab() {
                           </ContextMenuItem>
                           <ContextMenuItem
                             onSelect={() =>
-                              void openWorkingTreeDiff(".", {
+                              void openTargetWorkingTreeDiff(".", {
                                 mode: "overview",
                               })
                             }

@@ -71,9 +71,9 @@ import { CommitMessageSettingsDialog } from "@/components/layout/commit-message-
 import { CommitUntrackedFilesDialog } from "@/components/layout/commit-untracked-files-dialog"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import {
-  GitChangesRepoSwitcher,
-  useChangesRepoScope,
-} from "@/components/layout/git-changes-repo-switcher"
+  RightPanelFolderScopeBar,
+  useRightPanelFolderScope,
+} from "@/components/layout/right-panel-folder-scope"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import {
   deleteFileTreeEntry,
@@ -518,7 +518,7 @@ export function GitChangesTab() {
   // later instead of janking the switch. The change tree derives from the store
   // snapshot (path-keyed), so same-path metadata churn is a no-op.
   const { activeFolder } = useActiveFolder()
-  const repoScope = useChangesRepoScope(activeFolder)
+  const repoScope = useRightPanelFolderScope(activeFolder)
   const liveFolder = repoScope.targetFolder
   const folder = useDeferredValue(liveFolder)
   // True while the deferred render lags a cross-folder switch. During that gap we
@@ -1636,9 +1636,10 @@ export function GitChangesTab() {
   }
 
   const repoSwitcher = (
-    <GitChangesRepoSwitcher
+    <RightPanelFolderScopeBar
       options={repoScope.options}
       targetFolder={liveFolder}
+      isOverridden={repoScope.isOverridden}
       onSelect={repoScope.selectFolder}
     />
   )

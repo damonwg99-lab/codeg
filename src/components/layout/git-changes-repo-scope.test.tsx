@@ -165,6 +165,7 @@ vi.mock("@/components/ai-elements/file-tree", () => ({
 }))
 
 import { GitChangesTab } from "./aux-panel-git-changes-tab"
+import { resetRightPanelFolderScope } from "./right-panel-folder-scope"
 
 function folder(id: number, name: string, path: string): FolderDetail {
   return {
@@ -187,6 +188,7 @@ const root = folder(1, "multi", "/root")
 const repoA = folder(2, "repo-a", "/repo-a")
 
 beforeEach(() => {
+  resetRightPanelFolderScope()
   h.activeFolder = root
   h.allFolders = [root, repoA]
   h.requestedPaths.clear()
