@@ -30,7 +30,8 @@ const EMPTY_PROJECT_REPOS: readonly ProjectRepoFolderRef[] = []
 function normalizeRepoPath(path: string | null | undefined): string {
   return (path ?? "")
     .trim()
-    .replace(/[\\/]+$/, "")
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "")
     .toLowerCase()
 }
 
@@ -214,14 +215,12 @@ export function useRightPanelFolderScope(activeFolder: FolderDetail | null): {
 interface RightPanelFolderScopeBarProps {
   options: RightPanelFolderScopeOption[]
   targetFolder: FolderDetail | null
-  isOverridden?: boolean
   onSelect: (folder: FolderDetail) => void
 }
 
 export function RightPanelFolderScopeBar({
   options,
   targetFolder,
-  isOverridden = false,
   onSelect,
 }: RightPanelFolderScopeBarProps) {
   const t = useTranslations("Platform")
@@ -247,12 +246,6 @@ export function RightPanelFolderScopeBar({
             <span className="min-w-0 flex-1 truncate text-left">
               {targetName}
             </span>
-            {isOverridden && (
-              <span
-                className="size-1.5 shrink-0 rounded-full bg-primary"
-                aria-hidden
-              />
-            )}
             <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
           </Button>
         </DropdownMenuTrigger>

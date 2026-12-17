@@ -91,7 +91,7 @@ describe("buildRightPanelFolderScopeOptions", () => {
   })
 
   it("deduplicates a project root registered under another folder row by path", () => {
-    const rootAlias = folder(9, "root-alias", "D:/Work/multi/")
+    const rootAlias = folder(9, "root-alias", "D:\\Work\\multi\\")
     const options = buildRightPanelFolderScopeOptions(
       root,
       [...state.allFolders, rootAlias],
@@ -99,6 +99,19 @@ describe("buildRightPanelFolderScopeOptions", () => {
       rootAlias.id
     )
     expect(options.map((o) => o.folder.id)).toEqual([root.id, repoA.id])
+  })
+
+  it("treats backslash and forward-slash spellings of the same path as one folder", () => {
+    const rootWithBackslashes = folder(8, "multi", "D:\\Work\\multi")
+    const options = buildRightPanelFolderScopeOptions(
+      rootWithBackslashes,
+      [...state.allFolders, rootWithBackslashes],
+      [],
+      root.id
+    )
+    // Active root and the project root with the same path collapse to one.
+    expect(options).toHaveLength(1)
+    expect(options[0].folder.id).toBe(rootWithBackslashes.id)
   })
 
   it("returns only the active folder when there is no project context", () => {

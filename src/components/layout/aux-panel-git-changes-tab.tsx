@@ -1639,7 +1639,6 @@ export function GitChangesTab() {
     <RightPanelFolderScopeBar
       options={repoScope.options}
       targetFolder={liveFolder}
-      isOverridden={repoScope.isOverridden}
       onSelect={repoScope.selectFolder}
     />
   )
