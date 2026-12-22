@@ -247,6 +247,18 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / `cargo check -p codeg-mcp` ✅ / 定向 vitest（24 文件 749 用例）✅ / 冲突文件 eslint ✅ / 二开 146 新增文件 0 丢失
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.57.0.md`
 
+### 二开冲突面收敛（2026-12-22，任务 91，分支 `refactor/platform-upstream-decoupling-20261222`）
+- 提交 `b2b54c6be`；目标是把二开从上游共享文件的“内部改动”压缩为“薄接缝/单行接入”
+- i18n：二开全部文案只放顶层 `Platform.*` 命名空间（原散落在 `Folder.search` / `Folder.auxPanel.tabs` / `Folder.chat.messageInput` 的 4 个 key 已迁入 `Platform.search` / `Platform.kb.tabLabel` / `Platform.chat.mentionGroupContext`）；`src/i18n/platform-i18n.test.ts` 守卫；`Platform` 顶层 key 上游不存在，避免 10 语言文件同位置冲突
+- 路由：`routeParams/fromParams/fromRoute/back` 移到二开 `src/contexts/platform-workbench-route-context.tsx`（`PlatformShellProvider` 内挂 `PlatformWorkbenchRouteExtensionProvider`），上游 `workbench-route-context.tsx` 相对 main 仅剩 2 行（import `PlatformWorkbenchRouteId` + union 一项）；自定义路由 id 在 `src/lib/platform/routes.ts`；二开组件统一用 `usePlatformWorkbenchRoute()`；外部导航通过 routeId effect 清空二开参数
+- message-input：`usePendingInitialDrafts` + `usePlatformKbDocs` + KB 注入监听合并为 `usePlatformMessageInput` 单个 hook 调用，`message-input.tsx` 只留 1 行 hook + `kbDocs` 传参
+- `platform_manager`：从 `AppState` 字段与三处构造点移除（消除上游搬 `AppState` 构造点导致的隐形冲突），改为 `platform/project/manager.rs::global_platform_manager()` 进程级句柄
+- Rust 注册表：4 个二开 handlers 移入 `web/handlers/platform/`（上游 `handlers/mod.rs` 只留 1 行 `pub mod platform;`）；实体 re-export 收进 `entities/platform_prelude.rs`（上游 `prelude.rs` 只留 1 行）；`invoke_handler` 的 `mod group_platform` 移到 `src-tauri/src/invoke_handler/group_platform.rs`，`groups!` 中 `group_platform` 独占一行放在列表首行
+- aux-panel：三 tab 的作用域/延迟/切换条统一为 `useRightPanelScopedFolder(activeFolder)`，tab 里只做解构与 `{repoSwitcher}`
+- 自动校验：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/post-merge-check.ps1`（冲突标记 / 三处版本一致 / i18n 命名空间规则 / 关键接缝文件 / `[ai-platform]` 标记数）
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / 定向 vitest（17 文件 400 用例）✅ / 广域 vitest（`src/contexts`、`src/hooks`、`src/components/layout`、`src/components/workbench`、`src/i18n`、`src/components/platform`、`search-command-dialog`、`message-input`：124 文件 2080 用例）✅ / 变更文件 eslint ✅ / post-merge-check ✅
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/refactor-conflict-surface.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
@@ -256,10 +268,18 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 
 ### 接入点清单补充（v0.57.0 起）
 - `src/app/workspace/layout.tsx`：provider 树已抽到 `src/components/workspace/workspace-providers.tsx`；二开 `PlatformShellProvider` 在 `WorkspaceLayout` 中包住 `FolderLayoutShell`，`WorkbenchOverlaySplit` 位于桌面 `WorkspaceContent` 的 route island 内
-- `src-tauri/src/web/runtime.rs`：桌面 `AppState` 构造（`desktop_app_state`）在此，二开 `platform_manager` 字段加在这里（`web/mod.rs` 不再构造）
+- `src-tauri/src/web/runtime.rs`：桌面 `AppState` 构造（`desktop_app_state`）在此；二开已无 `platform_manager` 字段（改为 `global_platform_manager()`）
 - `src/components/layout/aux-panel-tab-header.tsx`：main 新增 `AuxTabFrame/AuxTabHeader`；二开 `RightPanelFolderScopeBar` 紧随 main header 之下
-- `src/components/chat/composer/rich-composer.tsx`：prompt suggestion 的接受由 main 接管；二开只保留 `handlePlatformInject` + KB 注入监听
+- `src/components/chat/composer/rich-composer.tsx`：prompt suggestion 的接受由 main 接管；二开只保留 `usePlatformMessageInput` 接线
 - CI：上游新增 `mobile-check.yml` / `mobile-release.yml` / `push-release.yml` / `relay-release.yml`，用户确认全部保留
+
+### 接入点清单补充（冲突面收敛后，2026-12-22）
+- i18n：二开 key 只允许顶层 `Platform.*`（禁止写入上游 `Folder.*` 等命名空间）；守卫 `src/i18n/platform-i18n.test.ts`
+- 路由：`src/lib/platform/routes.ts`（路由 id 类型）、`src/contexts/platform-workbench-route-context.tsx`（Provider/Hook）；上游 `workbench-route-context.tsx` 仅 union 一行 + import 一行
+- `message-input.tsx`：唯一接缝 `usePlatformMessageInput`（`src/hooks/use-platform-composer.ts`）
+- Rust 薄接缝：`web/handlers/mod.rs`（`pub mod platform;`）、`entities/prelude.rs`（`pub use super::platform_prelude::*;`）、`invoke_handler.rs`（`mod group_platform;` + `groups!` 首行 `group_platform,`），实现分别在 `web/handlers/platform/**`、`entities/platform_prelude.rs`、`invoke_handler/group_platform.rs`
+- aux-panel 作用域：`useRightPanelScopedFolder`（`src/components/layout/right-panel-folder-scope.tsx`）
+- 合并后自检：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/post-merge-check.ps1`
 
 ## 七、接入点清单（`[ai-platform]` 标记处 = 冲突时保留二开内容的点）
 
