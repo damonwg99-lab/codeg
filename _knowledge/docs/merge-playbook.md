@@ -236,12 +236,30 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 合入：用户测试通过后快进合入 `release/ai-platform` @ `8a21ce733`；版本升 `1.2.15`（`7658dad36`）；`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅；`release/ai-platform` 与 tag `v1.2.15` 已推送 origin
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.55.0.md`
 
+### v0.57.0（2026-12-22，任务 91）
+- 基线 `release/ai-platform` @ `7b07676cd`（v1.2.16，含 `feat/git-changes-repo-switcher`）；上游 `origin/main` v0.57.0 @ `1b30490d9`（含 0.56.0/0.57.0）；上游 239 commits / 1331 files；二开 271 commits / 251 files
+- 分支：`release/ai-platform-merge-main-v0.57.0`（自 `release/ai-platform` 切出），合并提交 `da0c27728`；版本保持 `1.2.16`
+- 上游重点：relay / SpaceRing 远程访问（`codeg-relay-proto`、`codeg-relay-client`、`apps/codeg-relay`、`relay-shell`）、mobile app + `codeg-mobile-core` + 移动端插件、push gateway（`apps/codeg-push`）、remote-access 设置/状态栏改版、5 个新迁移（relay/direct_device/conversation_read_state/device_group/native_push）、`web/runtime.rs`、`workspace-providers.tsx`、`AuxTabFrame/AuxTabHeader`、`RichComposer` 接管 prompt suggestion、4 个独立 workflow
+- 冲突 26 文件：4 机械（version ×3 + Cargo.lock）；4 Rust 注册表（prelude/entities、invoke_handler 组、web/handlers/mod、web/mod）；8 前端语义（layout、message-input、detail-panel、3 个 aux-panel tab、sidebar、workbench-route-context）；10 i18n（键并集）
+- 隐形冲突：main 把桌面 `AppState` 构造迁入 `web/runtime.rs::desktop_app_state`，已补入二开 `platform_manager`；`layout.tsx` provider 树抽到 `workspace-providers.tsx`，`PlatformShellProvider` 改在 `WorkspaceLayout` 中包住 `FolderLayoutShell`；桌面 route island 继续用 `WorkbenchOverlaySplit`
+- 二开 aux-panel 作用域条统一放在 main 新 island header 之下（loading/error/no-repo 分支包进 `AuxTabFrame`）；`message-input` 的 `handlePlatformInject` + KB 注入监听保留，main 已删旧 `handleUsePromptSuggestion` 不再恢复
+- 用户决策记录：版本保持 `1.2.16`；4 个上游新增 workflow 全部保留；`release.yml` 继续仅 Windows；快速验证；不推送、不合入 `release/ai-platform`
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / `cargo check -p codeg-mcp` ✅ / 定向 vitest（24 文件 749 用例）✅ / 冲突文件 eslint ✅ / 二开 146 新增文件 0 丢失
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.57.0.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
 - 恢复：`git revert` 上述提交，或套用 `_knowledge/.private/tasks/91/ai-intermediate/{task-icon,decomposition}-wiring-off.patch`
 - 冲突面变化：`content-parts-renderer.tsx` 已与上游一致；adapter 只剩 `stripCodegInjection`；detail-panel 只剩 `flushPendingTaskLink`；message-input 由 11 个二开 hunk 降到 9 个
 - 详见 `_knowledge/.private/tasks/91/ai-intermediate/task-entry-removal-v0.49.0.md`
+
+### 接入点清单补充（v0.57.0 起）
+- `src/app/workspace/layout.tsx`：provider 树已抽到 `src/components/workspace/workspace-providers.tsx`；二开 `PlatformShellProvider` 在 `WorkspaceLayout` 中包住 `FolderLayoutShell`，`WorkbenchOverlaySplit` 位于桌面 `WorkspaceContent` 的 route island 内
+- `src-tauri/src/web/runtime.rs`：桌面 `AppState` 构造（`desktop_app_state`）在此，二开 `platform_manager` 字段加在这里（`web/mod.rs` 不再构造）
+- `src/components/layout/aux-panel-tab-header.tsx`：main 新增 `AuxTabFrame/AuxTabHeader`；二开 `RightPanelFolderScopeBar` 紧随 main header 之下
+- `src/components/chat/composer/rich-composer.tsx`：prompt suggestion 的接受由 main 接管；二开只保留 `handlePlatformInject` + KB 注入监听
+- CI：上游新增 `mobile-check.yml` / `mobile-release.yml` / `push-release.yml` / `relay-release.yml`，用户确认全部保留
 
 ## 七、接入点清单（`[ai-platform]` 标记处 = 冲突时保留二开内容的点）
 
