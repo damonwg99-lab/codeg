@@ -216,6 +216,7 @@ export function AuxPanel({
   onTabPicked,
 }: AuxPanelProps = {}) {
   const t = useTranslations("Folder.auxPanel.tabs")
+  const tPlatformKb = useTranslations("Platform.kb")
   const tDetails = useTranslations("Folder.sessionDetails")
   const tAux = useTranslations("Folder.auxPanel")
   const tAutomations = useTranslations("Automations")
@@ -324,7 +325,7 @@ export function AuxPanel({
           return tDetails("menuLabel")
         // [ai-platform] knowledge base
         case "knowledge_base":
-          return t("knowledgeBase")
+          return tPlatformKb("tabLabel")
         case "automations":
           return tAutomations("title")
         case "tasks":
@@ -343,6 +344,7 @@ export function AuxPanel({
     },
     [
       t,
+      tPlatformKb,
       tDetails,
       tAutomations,
       tTasks,

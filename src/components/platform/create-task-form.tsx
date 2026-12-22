@@ -8,7 +8,7 @@ import {
   updateTaskStatus,
   uploadTaskAttachment,
 } from "@/lib/platform/api"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -24,7 +24,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 
 export function CreateTaskForm({ projectId }: { projectId: number }) {
   const t = useTranslations("Platform")
-  const { setRoute, fromRoute, back } = useWorkbenchRoute()
+  const { setRoute, fromRoute, back } = usePlatformWorkbenchRoute()
 
   // Form state
   const [title, setTitle] = useState("")

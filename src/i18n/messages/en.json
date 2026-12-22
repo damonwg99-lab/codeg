@@ -2630,8 +2630,6 @@
       "searching": "Searching...",
       "typeToSearch": "Type to search conversations",
       "typeToSearchFiles": "Type to search files or directories",
-      "fileNameMatches": "File name matches",
-      "contentMatches": "Content matches",
       "noResults": "No results found.",
       "untitledConversation": "Untitled conversation"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "Files",
         "changes": "Changes",
-        "commits": "Commits",
-        "knowledgeBase": "Knowledge base"
+        "commits": "Commits"
       },
       "noFolderTitle": "No folder open",
       "noFolderHint": "Open a folder to see its contents here",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "Commits",
         "mentionGroupSkill": "Skills",
         "mentionGroupAssistant": "Assistants",
-        "mentionGroupContext": "Knowledge Docs",
         "mentionManageAssistants": "Manage assistants…",
         "promptSuggestionHint": "Space to use"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "Skill",
       "typeRequirement": "Requirement",
       "typeAiIntermediate": "AI Generated",
-      "typeTaskAttachment": "Task Attachment"
+      "typeTaskAttachment": "Task Attachment",
+      "tabLabel": "Knowledge base"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "Done",
         "released": "Released"
       }
+    },
+    "search": {
+      "fileNameMatches": "File name matches",
+      "contentMatches": "Content matches"
+    },
+    "chat": {
+      "mentionGroupContext": "Knowledge Docs"
     }
   },
   "TokenUsage": {

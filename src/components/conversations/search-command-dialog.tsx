@@ -49,6 +49,7 @@ export function SearchCommandDialog({
   onOpenChange,
 }: SearchCommandDialogProps) {
   const t = useTranslations("Folder.search")
+  const tPlatformSearch = useTranslations("Platform.search")
   const locale = useLocale()
   const dateFnsLocale =
     locale === "zh-CN" ? zhCN : locale === "zh-TW" ? zhTW : enUS
@@ -381,7 +382,7 @@ export function SearchCommandDialog({
                       : t("noResults")}
             </CommandEmpty>
             {filteredFiles.length > 0 && (
-              <CommandGroup heading={t("fileNameMatches")}>
+              <CommandGroup heading={tPlatformSearch("fileNameMatches")}>
                 {filteredFiles.map((entry) => (
                   <CommandItem
                     key={`file-${entry.relativePath}`}
@@ -402,7 +403,7 @@ export function SearchCommandDialog({
               </CommandGroup>
             )}
             <ContentSearchResults
-              headingLabel={t("contentMatches")}
+              headingLabel={tPlatformSearch("contentMatches")}
               searchingLabel={t("searching")}
               searching={contentSearching}
               results={contentResults}

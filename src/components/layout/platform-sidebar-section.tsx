@@ -3,7 +3,7 @@
 import { FolderKanban, KanbanSquare } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { usePlatformOptional } from "@/contexts/platform-context"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { SidebarNavButton } from "@/components/layout/sidebar"
 
 /**
@@ -17,7 +17,7 @@ import { SidebarNavButton } from "@/components/layout/sidebar"
 export function PlatformSidebarSection() {
   const t = useTranslations("Platform.nav")
   const platform = usePlatformOptional()
-  const { routeId, setRoute } = useWorkbenchRoute()
+  const { routeId, setRoute } = usePlatformWorkbenchRoute()
 
   if (!platform) return null
   const { activeProjectId, hasProjects } = platform

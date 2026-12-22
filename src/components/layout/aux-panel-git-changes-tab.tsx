@@ -3,7 +3,6 @@
 import {
   type ReactElement,
   useCallback,
-  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -76,10 +75,7 @@ import { CommitMessageGenerateButton } from "@/components/layout/commit-message-
 import { CommitMessageSettingsDialog } from "@/components/layout/commit-message-settings-dialog"
 import { CommitUntrackedFilesDialog } from "@/components/layout/commit-untracked-files-dialog"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
-import {
-  RightPanelFolderScopeBar,
-  useRightPanelFolderScope,
-} from "@/components/layout/right-panel-folder-scope"
+import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import {
   deleteFileTreeEntry,
@@ -527,9 +523,12 @@ export function GitChangesTab() {
   // later instead of janking the switch. The change tree derives from the store
   // snapshot (path-keyed), so same-path metadata churn is a no-op.
   const { activeFolder } = useActiveFolder()
-  const repoScope = useRightPanelFolderScope(activeFolder)
-  const liveFolder = repoScope.targetFolder
-  const folder = useDeferredValue(liveFolder)
+  const {
+    folder,
+    folderStale,
+    liveFolder,
+    scopeBar: repoSwitcher,
+  } = useRightPanelScopedFolder(activeFolder)
   // True while the deferred render lags a cross-folder switch. During that gap we
   // render the loading skeleton (below) instead of the PREVIOUS folder's rows:
   // besides keeping the heavy rebuild off the switch commit, unmounting those
@@ -538,7 +537,6 @@ export function GitChangesTab() {
   // the NEW active folder (openers default to it when folderId is omitted — see
   // resolveTargetFolder) and open/diff a same-named file under the wrong folder.
   // Clears the instant the deferred render catches up.
-  const folderStale = liveFolder?.id !== folder?.id
   const tabs = useTabStore((s) => s.tabs)
   const activeTabId = useTabStore((s) => s.activeTabId)
   const { openFilePreview, openWorkingTreeDiff } = useWorkspaceActions()
@@ -1658,13 +1656,6 @@ export function GitChangesTab() {
     )
   }
 
-  const repoSwitcher = (
-    <RightPanelFolderScopeBar
-      options={repoScope.options}
-      targetFolder={liveFolder}
-      onSelect={repoScope.selectFolder}
-    />
-  )
 
   // `folderStale`: skeleton over the previous folder's rows while the deferred
   // render catches up to the switch (see the declaration above).

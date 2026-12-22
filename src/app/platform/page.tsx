@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 
 /**
  * /platform route redirects into the workspace via WorkbenchRoute.
@@ -9,7 +9,7 @@ import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
  * WorkbenchRoute overlays inside /workspace, not as separate pages.
  */
 export default function PlatformPage() {
-  const { setRoute } = useWorkbenchRoute()
+  const { setRoute } = usePlatformWorkbenchRoute()
 
   useEffect(() => {
     setRoute("project-list")

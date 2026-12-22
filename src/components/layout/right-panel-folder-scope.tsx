@@ -1,6 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react"
 import { Check, ChevronDown, GitBranch } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { create } from "zustand"
@@ -210,6 +216,26 @@ export function useRightPanelFolderScope(activeFolder: FolderDetail | null): {
       targetFolder != null &&
       targetFolder.id !== activeFolderId,
   }
+}
+
+/**
+ * Per-tab view of the shared right-panel folder scope: the deferred folder the
+ * tab renders, its stale flag and the ready-to-render switcher bar. Keeps the
+ * files / changes / commits tabs down to a single hook call + `{scopeBar}`.
+ */
+export function useRightPanelScopedFolder(activeFolder: FolderDetail | null) {
+  const repoScope = useRightPanelFolderScope(activeFolder)
+  const liveFolder = repoScope.targetFolder
+  const folder = useDeferredValue(liveFolder)
+  const folderStale = liveFolder?.id !== folder?.id
+  const scopeBar = (
+    <RightPanelFolderScopeBar
+      options={repoScope.options}
+      targetFolder={liveFolder}
+      onSelect={repoScope.selectFolder}
+    />
+  )
+  return { ...repoScope, folder, liveFolder, folderStale, scopeBar }
 }
 
 interface RightPanelFolderScopeBarProps {

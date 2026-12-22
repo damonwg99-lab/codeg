@@ -4,7 +4,7 @@ import { useState, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { FolderOpen, Loader2, Check, ArrowLeft } from "lucide-react"
 import { createProject, scanGitRepos, addProjectRepo } from "@/lib/platform/api"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { usePlatform } from "@/contexts/platform-context"
 import type { GitRepoScanResult } from "@/lib/platform/types"
 import { openFileDialog, isDesktop } from "@/lib/platform"
@@ -24,7 +24,7 @@ import { Separator } from "@/components/ui/separator"
 
 export function CreateProjectForm() {
   const t = useTranslations("Platform")
-  const { setRoute, fromRoute, fromParams, back } = useWorkbenchRoute()
+  const { setRoute, fromRoute, fromParams, back } = usePlatformWorkbenchRoute()
   const { loadProjects } = usePlatform()
 
   // Form state

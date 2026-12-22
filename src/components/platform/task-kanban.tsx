@@ -17,7 +17,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable"
 import { listTasks, updateTaskStatus, deleteTask } from "@/lib/platform/api"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import type { TaskInfo, TaskPriority, TaskStatus } from "@/lib/platform/types"
 import {
   KANBAN_STATUS_LIST,
@@ -107,7 +107,7 @@ function TaskCard({
   projectId: number
   onDelete: (taskId: number) => Promise<void>
 }) {
-  const { setRoute } = useWorkbenchRoute()
+  const { setRoute } = usePlatformWorkbenchRoute()
   const t = useTranslations("Platform")
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -302,7 +302,7 @@ function KanbanColumn({
 
 export function TaskKanban({ projectId }: { projectId: number }) {
   const t = useTranslations("Platform")
-  const { setRoute, routeParams } = useWorkbenchRoute()
+  const { setRoute, routeParams } = usePlatformWorkbenchRoute()
   const [tasks, setTasks] = useState<TaskInfo[]>([])
   const [loading, setLoading] = useState(true)
   const initialTab = routeParams.tab === "archive" ? routeParams.tab : "kanban"

@@ -36,6 +36,7 @@ export interface ComposerMentionLabels {
  */
 export function useComposerMentionLabels(): ComposerMentionLabels {
   const t = useTranslations("Folder.chat.messageInput")
+  const tPlatformChat = useTranslations("Platform.chat")
   const tPa = useTranslations("PersonalAgent")
   const groupLabels = useMemo<ReferenceGroupLabels>(
     () => ({
@@ -45,9 +46,9 @@ export function useComposerMentionLabels(): ComposerMentionLabels {
       session: t("mentionGroupSession"),
       commit: t("mentionGroupCommit"),
       skill: t("mentionGroupSkill"),
-      context: t("mentionGroupContext"),
+      context: tPlatformChat("mentionGroupContext"),
     }),
-    [t]
+    [t, tPlatformChat]
   )
   // The assistants are managed on the assistants page: in a workspace, that
   // page here; elsewhere, the workspace's.

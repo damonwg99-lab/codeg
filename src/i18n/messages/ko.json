@@ -2630,8 +2630,6 @@
       "searching": "검색 중...",
       "typeToSearch": "입력하여 대화를 검색하세요",
       "typeToSearchFiles": "입력하여 파일 또는 디렉토리를 검색하세요",
-      "fileNameMatches": "파일 이름 일치",
-      "contentMatches": "내용 일치",
       "noResults": "검색 결과가 없습니다.",
       "untitledConversation": "제목 없는 대화"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "파일",
         "changes": "변경사항",
-        "commits": "커밋",
-        "knowledgeBase": "지식 베이스"
+        "commits": "커밋"
       },
       "noFolderTitle": "열린 폴더 없음",
       "noFolderHint": "폴더를 열면 여기에 표시됩니다",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "커밋",
         "mentionGroupSkill": "스킬",
         "mentionGroupAssistant": "어시스턴트",
-        "mentionGroupContext": "지식 문서",
         "mentionManageAssistants": "어시스턴트 관리…",
         "promptSuggestionHint": "스페이스로 입력"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "스킬",
       "typeRequirement": "요구사항 문서",
       "typeAiIntermediate": "AI 중간 결과",
-      "typeTaskAttachment": "작업 첨부파일"
+      "typeTaskAttachment": "작업 첨부파일",
+      "tabLabel": "지식 베이스"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "완료",
         "released": "릴리스됨"
       }
+    },
+    "search": {
+      "fileNameMatches": "파일 이름 일치",
+      "contentMatches": "내용 일치"
+    },
+    "chat": {
+      "mentionGroupContext": "지식 문서"
     }
   },
   "TokenUsage": {

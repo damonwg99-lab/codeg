@@ -84,10 +84,6 @@ import {
   type AppendTextToSessionDetail,
 } from "@/lib/session-attachment-events"
 import {
-  INJECT_KB_REFS_TO_SESSION_EVENT,
-  type InjectKbRefsToSessionDetail,
-} from "@/lib/platform/kb-reference-events"
-import {
   ConversationContextBar,
   ConversationFolderBranchPicker,
   useConversationFolderBranchPickerVisible,
@@ -154,12 +150,7 @@ import {
 } from "@/components/chat/composer/invocation-reference"
 import { CommandOptionLabel } from "@/components/chat/composer/command-option-label"
 import { cutSelectionToClipboard } from "@/components/chat/composer/clipboard-actions"
-import {
-  usePendingInitialDrafts,
-  usePlatformInjectHandler,
-} from "@/hooks/use-platform-composer"
-import { usePlatformOptional } from "@/contexts/platform-context"
-import { usePlatformKbDocs } from "@/hooks/use-platform-kb-docs"
+import { usePlatformMessageInput } from "@/hooks/use-platform-composer"
 import {
   ComposerTokenAction,
   composerTokenOpenTarget,
@@ -608,9 +599,6 @@ export function MessageInput({
   // Flips true once the RichComposer's async (immediatelyRender:false) editor has
   // mounted, so the hydration effect can use the imperative handle.
   const [composerReady, setComposerReady] = useState(false)
-  // Cluster A — pending initial drafts from task→conversation flow, consumed
-  // by the platform hook below (all consume/guard/rAF logic lives there).
-  usePendingInitialDrafts(composerReady, attachmentTabId, editorRef)
 
   const syncComposerEmpty = useCallback(() => {
     const ed = editorRef.current?.getEditor()
@@ -749,13 +737,13 @@ export function MessageInput({
     primaryAssistantName,
   } = useComposerMentionLabels()
 
-  // Live data sources for the unified `@` mention panel. Pre-warmed only while
-  // this composer is the active one (`enabled`). Referentially stable.
-  const platform = usePlatformOptional()
-  const activeProjectId = platform?.activeProject?.id ?? null
-  const { kbDocs } = usePlatformKbDocs({
-    projectId: activeProjectId,
-    enabled: isActive && activeProjectId != null,
+  // [ai-platform] Live data sources for the unified `@` mention panel +
+  // pending task drafts + aux-panel KB injection, all behind one custom hook.
+  const { kbDocs } = usePlatformMessageInput({
+    composerReady,
+    attachmentTabId,
+    editorRef,
+    isActive,
   })
 
   const referenceSearch = useReferenceSearch({
@@ -2330,30 +2318,6 @@ export function MessageInput({
     [handleModeSelect, onConfigOptionChange]
   )
 
-  // Platform composer toolbar callback — converts InjectOption[] selections
-  // from ProjectResourcePicker into inline reference badges in the composer.
-  const handlePlatformInject = usePlatformInjectHandler(editorRef)
-
-  // Aux-panel 知识库 tab "注入会话": the selected KB docs arrive as reference
-  // badges through the same window-event bridge the file tree uses to attach
-  // files, reusing handlePlatformInject so the insertion is identical.
-  useEffect(() => {
-    if (!attachmentTabId) return
-
-    const handleInjectKbRefs = (event: Event) => {
-      const customEvent = event as CustomEvent<InjectKbRefsToSessionDetail>
-      if (!customEvent.detail) return
-      if (customEvent.detail.tabId !== attachmentTabId) return
-      handlePlatformInject(customEvent.detail.refs)
-    }
-
-    window.addEventListener(INJECT_KB_REFS_TO_SESSION_EVENT, handleInjectKbRefs)
-    return () =>
-      window.removeEventListener(
-        INJECT_KB_REFS_TO_SESSION_EVENT,
-        handleInjectKbRefs
-      )
-  }, [attachmentTabId, handlePlatformInject])
 
 
   const actionButtons = isEditingQueueItem ? (

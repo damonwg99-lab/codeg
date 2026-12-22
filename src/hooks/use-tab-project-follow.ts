@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
 import { useTabStore } from "@/stores/tab-store"
 import { useOptionalWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformRouteExtension } from "@/contexts/platform-workbench-route-context"
 import { listProjectRepos } from "@/lib/platform/api"
 import type { ProjectInfo, ProjectRepoInfo } from "@/lib/platform/types"
 import {
@@ -83,6 +84,7 @@ export function useTabProjectFollow({
   const activeTabId = useTabStore((s) => s.activeTabId)
   const allFolders = useAppWorkspaceStore((s) => s.allFolders)
   const route = useOptionalWorkbenchRoute()
+  const routeExtension = usePlatformRouteExtension()
 
   const [reposVersion, setReposVersion] = useState(0)
   const pendingFollowRef = useRef<{
@@ -157,10 +159,10 @@ export function useTabProjectFollow({
 
     // Full-page task routes carry a projectId — keep the page on the project
     // the user just focused.
-    if (route?.routeId === "task-kanban") {
-      const routeProjectId = route.routeParams.projectId
+    if (route?.routeId === "task-kanban" && routeExtension) {
+      const routeProjectId = routeExtension.routeParams.projectId
       if (routeProjectId != null && Number(routeProjectId) !== derived) {
-        route.setRoute("task-kanban", { projectId: derived })
+        routeExtension.setRoute("task-kanban", { projectId: derived })
       }
     }
   }, [
@@ -171,6 +173,7 @@ export function useTabProjectFollow({
     activeProjectId,
     setActiveProjectId,
     route,
+    routeExtension,
   ])
 
   // `platform-context` loads the new project's detail and pulls the workspace

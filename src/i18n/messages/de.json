@@ -2630,8 +2630,6 @@
       "searching": "Suche...",
       "typeToSearch": "Tippen, um Konversationen zu suchen",
       "typeToSearchFiles": "Tippen, um Dateien oder Verzeichnisse zu suchen",
-      "fileNameMatches": "Dateinamen-Treffer",
-      "contentMatches": "Inhaltstreffer",
       "noResults": "Keine Ergebnisse gefunden.",
       "untitledConversation": "Unbenannte Konversation"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "Dateien",
         "changes": "Änderungen",
-        "commits": "Einträge",
-        "knowledgeBase": "Wissensbasis"
+        "commits": "Einträge"
       },
       "noFolderTitle": "Kein Ordner geöffnet",
       "noFolderHint": "Öffnen Sie einen Ordner, um seinen Inhalt hier zu sehen",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "Commits",
         "mentionGroupSkill": "Fähigkeiten",
         "mentionGroupAssistant": "Assistenten",
-        "mentionGroupContext": "Wissensdokumente",
         "mentionManageAssistants": "Assistenten verwalten…",
         "promptSuggestionHint": "Leertaste zum Übernehmen"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "Skill",
       "typeRequirement": "Anforderungsdokument",
       "typeAiIntermediate": "AI-Zwischenergebnis",
-      "typeTaskAttachment": "Aufgabenanhang"
+      "typeTaskAttachment": "Aufgabenanhang",
+      "tabLabel": "Wissensbasis"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "Erledigt",
         "released": "Freigegeben"
       }
+    },
+    "search": {
+      "fileNameMatches": "Dateinamen-Treffer",
+      "contentMatches": "Inhaltstreffer"
+    },
+    "chat": {
+      "mentionGroupContext": "Wissensdokumente"
     }
   },
   "TokenUsage": {

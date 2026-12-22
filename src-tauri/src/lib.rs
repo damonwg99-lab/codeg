@@ -814,11 +814,6 @@ mod tauri_app {
             // embedded web server's AppState so HTTP and webview clients see the
             // same download progress; lets the upgrade UI survive navigation.
             .manage(crate::update::new_update_state_handle())
-            // Cluster A: PlatformManager shared state for the project/task/release
-            // surface. Cheap to clone via inner Arc; tauri commands reach it via
-            // `app.state::<PlatformManager>()`. Mirrors main's idiom for the
-            // other long-lived manage()'d singletons.
-            .manage(crate::app_state::default_platform_manager())
             .setup(|app| {
                 // Retain the one `AppHandle` this process will ever clone for
                 // event emission, right here on the main thread, before any

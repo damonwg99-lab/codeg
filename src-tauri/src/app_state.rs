@@ -12,7 +12,6 @@ use crate::terminal::manager::TerminalManager;
 use crate::web::event_bridge::{EventEmitter, WebEventBroadcaster};
 use crate::web::WebServerState;
 use crate::workspace_transfer::WorkspaceTransferManager;
-use crate::platform::project::manager::PlatformManager;
 
 pub struct AppState {
     pub db: AppDatabase,
@@ -97,11 +96,6 @@ pub struct AppState {
     /// The upgrade UI subscribes to it and re-syncs from a snapshot on mount,
     /// so download progress survives settings-page navigation and reloads.
     pub update_state: crate::update::AppUpdateStateHandle,
-    /// Platform module state manager (Cluster A/B/C). Phase 1a stub holds no
-    /// runtime state; Phase 1b may add active_project_id and related UI state.
-    /// Backed by `PlatformManager::inner: Arc<Inner>` so cheap clone-ref sharing
-    /// matches main's `Arc<DelegationBroker>` idiom (D8).
-    pub platform_manager: PlatformManager,
     /// Headless `codeg-cli` runs. Built in both runtimes at startup; its
     /// routes are served under `/api` and on the loopback listener.
     pub cli_runs: Arc<crate::cli_run::service::CliRunService>,
@@ -156,12 +150,6 @@ pub fn default_chat_channel_manager() -> ChatChannelManager {
     ChatChannelManager::new()
 }
 
-/// Construct a default `PlatformManager` (Cluster A). Cheap to clone via the
-/// internal `Arc<Inner>` so handlers may take an owned `PlatformManager`
-/// snapshot without bumping `AppState` borrow counts.
-pub fn default_platform_manager() -> PlatformManager {
-    PlatformManager::new()
-}
 
 /// Build the delegation broker + token registry + per-process UDS socket
 /// path. Shared between codeg-server bootstrap and the Tauri `setup` block
@@ -364,7 +352,6 @@ impl AppState {
             computer_service: std::sync::OnceLock::new(),
             system_op_lock: default_system_op_lock(),
             update_state: default_update_state(),
-            platform_manager: default_platform_manager(),
             cli_runs,
             cli_access,
             extensions_switch,

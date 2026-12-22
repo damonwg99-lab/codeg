@@ -2630,8 +2630,6 @@
       "searching": "搜索中...",
       "typeToSearch": "输入关键词搜索会话",
       "typeToSearchFiles": "输入关键词搜索文件或目录",
-      "fileNameMatches": "文件名匹配",
-      "contentMatches": "内容匹配",
       "noResults": "未找到结果。",
       "untitledConversation": "未命名会话"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "文件",
         "changes": "变更",
-        "commits": "提交",
-        "knowledgeBase": "知识库"
+        "commits": "提交"
       },
       "noFolderTitle": "暂无打开的文件夹",
       "noFolderHint": "打开一个文件夹后在这里查看",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "提交",
         "mentionGroupSkill": "技能",
         "mentionGroupAssistant": "助手",
-        "mentionGroupContext": "知识库文档",
         "mentionManageAssistants": "管理助手…",
         "promptSuggestionHint": "空格填入"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "技能",
       "typeRequirement": "需求文档",
       "typeAiIntermediate": "AI 生成文档",
-      "typeTaskAttachment": "任务附件"
+      "typeTaskAttachment": "任务附件",
+      "tabLabel": "知识库"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "已完成",
         "released": "已发布"
       }
+    },
+    "search": {
+      "fileNameMatches": "文件名匹配",
+      "contentMatches": "内容匹配"
+    },
+    "chat": {
+      "mentionGroupContext": "知识库文档"
     }
   },
   "TokenUsage": {

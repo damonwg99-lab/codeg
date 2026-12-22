@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 
 import { PlatformProvider } from "@/contexts/platform-context"
+import { PlatformWorkbenchRouteExtensionProvider } from "@/contexts/platform-workbench-route-context"
 
 /**
  * [ai-platform] Mounts the platform project context around the workspace
@@ -18,5 +19,11 @@ import { PlatformProvider } from "@/contexts/platform-context"
  * single-line seam that upstream edits inside the shell cannot collide with.
  */
 export function PlatformShellProvider({ children }: { children: ReactNode }) {
-  return <PlatformProvider>{children}</PlatformProvider>
+  return (
+    <PlatformProvider>
+      <PlatformWorkbenchRouteExtensionProvider>
+        {children}
+      </PlatformWorkbenchRouteExtensionProvider>
+    </PlatformProvider>
+  )
 }

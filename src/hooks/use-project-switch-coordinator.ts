@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { useTabContext } from "@/contexts/tab-context"
 import { usePlatform } from "@/contexts/platform-context"
 import { useAppWorkspace } from "@/contexts/app-workspace-shim"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import {
   buildFolderProjectIndex,
   pickProjectAnchorFolder,
@@ -40,7 +40,7 @@ export function useProjectSwitchCoordinator() {
   const { activeProjectId, setActiveProjectId, activeProject, projects } =
     usePlatform()
   const { allFolders } = useAppWorkspace()
-  const { routeId, setRoute } = useWorkbenchRoute()
+  const { routeId, setRoute } = usePlatformWorkbenchRoute()
   const pendingSwitchRef = useRef<number | null>(null)
 
   const switchProject = useCallback(

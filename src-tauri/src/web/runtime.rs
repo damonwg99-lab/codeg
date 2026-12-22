@@ -246,10 +246,5 @@ fn desktop_app_state(app: &tauri::AppHandle) -> AppState {
         // The one the desktop's own commands use.
         direct_pairing: crate::web::direct_pairing::DirectPairing::global().clone(),
         relay_runtime: std::sync::OnceLock::new(),
-        // [ai-platform] Platform manager — Cluster A: project / zentao /
-        // credential state. Tauri-side initializes this in `tauri_app::run`;
-        // HTTP mirrors the SAME handle so the two surfaces agree on project
-        // state.
-        platform_manager: crate::app_state::default_platform_manager(),
     }
 }

@@ -4,7 +4,6 @@ import {
   type ReactElement,
   type ReactNode,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -97,10 +96,7 @@ import {
 } from "@/components/layout/aux-panel-tab-header"
 import { GitLogCommitMessage } from "@/components/layout/git-log-commit-message"
 import { GitLogBranchFilterList } from "@/components/layout/git-log-branch-filter-list"
-import {
-  RightPanelFolderScopeBar,
-  useRightPanelFolderScope,
-} from "@/components/layout/right-panel-folder-scope"
+import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import { RemoteManageDialog } from "@/components/layout/remote-manage-dialog"
 import { subscribe } from "@/lib/platform"
@@ -1296,9 +1292,12 @@ export function GitLogTab() {
   // transition a frame later instead of janking the switch (see the file-tree /
   // changes tabs). Path-keyed effects ride the deferred folder.
   const { activeFolder } = useActiveFolder()
-  const repoScope = useRightPanelFolderScope(activeFolder)
-  const liveFolder = repoScope.targetFolder
-  const folder = useDeferredValue(liveFolder)
+  const {
+    folder,
+    folderStale,
+    liveFolder,
+    scopeBar: repoSwitcher,
+  } = useRightPanelScopedFolder(activeFolder)
   // True while the deferred render lags a sibling-repo switch. During that gap
   // we render the loading skeleton (below) instead of the PREVIOUS repo's
   // commit rows: besides keeping the heavy rebuild off the switch, unmounting
@@ -1306,7 +1305,6 @@ export function GitLogTab() {
   // subtree) so a click can't route a commit diff / file opener to the NEW
   // folder (openers default to it when folderId is omitted — see
   // resolveTargetFolder). Clears the instant the deferred render catches up.
-  const folderStale = liveFolder?.id !== folder?.id
   const { openCommitDiff, openFilePreview } = useWorkspaceActions()
   // Openers default to the global active folder, which may differ from the
   // repo scoped to this tab. Pin them to the scoped target folder.
@@ -2222,13 +2220,6 @@ export function GitLogTab() {
   // reopen re-reads the list asynchronously, so a Save landing before that read
   // resolves would delete/rewrite B's remotes from A's drafts. Remounting drops
   // the drafts with the folder they belong to.
-  const repoSwitcher = (
-    <RightPanelFolderScopeBar
-      options={repoScope.options}
-      targetFolder={liveFolder}
-      onSelect={repoScope.selectFolder}
-    />
-  )
 
   const remoteManageDialog = (
     <RemoteManageDialog

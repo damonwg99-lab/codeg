@@ -32,7 +32,7 @@ import { errorText } from "@/lib/platform/errors"
 import { openFileDialog } from "@/lib/platform"
 import { KnowledgeManager } from "./knowledge-manager"
 import { usePlatform } from "@/contexts/platform-context"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { CloneDialog } from "@/components/layout/clone-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -86,7 +86,7 @@ function resolveProjectStatusLabel(
 export function ProjectDetail({ id }: { id: number }) {
   const t = useTranslations("Platform")
   const { activeProjectId, loadProjectDetail, loadProjects } = usePlatform()
-  const { setRoute, fromRoute, back } = useWorkbenchRoute()
+  const { setRoute, fromRoute, back } = usePlatformWorkbenchRoute()
   const [detail, setDetail] = useState<ProjectDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)

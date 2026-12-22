@@ -13,10 +13,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  useWorkbenchRoute,
-  type WorkbenchRouteId,
-} from "@/contexts/workbench-route-context"
+import { type WorkbenchRouteId } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import {
   AutomationsPage,
   AutomationsPageTitle,
@@ -151,7 +149,7 @@ function PlatformBackAction({
   iconClassName,
 }: WorkbenchChromeActionsProps) {
   const tTitleBar = useTranslations("Folder.folderTitleBar")
-  const { openConversations } = useWorkbenchRoute()
+  const { openConversations } = usePlatformWorkbenchRoute()
   const handleClick = useCallback(
     () => openConversations(),
     [openConversations]
@@ -206,7 +204,7 @@ export function WorkbenchRoutePage({
    *  that keeps the page on screen by itself (the phone's pushed screen). */
   routeId?: WorkbenchRouteId
 } = {}) {
-  const { routeId } = useWorkbenchRoute()
+  const { routeId } = usePlatformWorkbenchRoute()
   const Page = WORKBENCH_ROUTES[shownRoute ?? routeId]
   return Page ? <Page /> : null
 }
@@ -222,7 +220,7 @@ export function WorkbenchRouteStrip({
   /** As `WorkbenchRoutePage`'s. */
   routeId?: WorkbenchRouteId
 }) {
-  const { routeId } = useWorkbenchRoute()
+  const { routeId } = usePlatformWorkbenchRoute()
   const Strip = WORKBENCH_ROUTE_STRIPS[shownRoute ?? routeId]
   if (!Strip) return null
   return hideBack ? (
@@ -243,7 +241,7 @@ export function WorkbenchRouteChromeActions({
   /** As `WorkbenchRoutePage`'s. */
   routeId?: WorkbenchRouteId
 }) {
-  const { routeId } = useWorkbenchRoute()
+  const { routeId } = usePlatformWorkbenchRoute()
   const Actions = WORKBENCH_ROUTE_CHROME_ACTIONS[shownRoute ?? routeId]
   return Actions ? <Actions {...props} /> : null
 }
@@ -251,23 +249,23 @@ export function WorkbenchRouteChromeActions({
 /** Whether the active route contributes chrome-strip content — lets the host
  *  style the band (e.g. its bottom border) only when a title renders. */
 export function useHasWorkbenchRouteStrip(): boolean {
-  const { routeId } = useWorkbenchRoute()
+  const { routeId } = usePlatformWorkbenchRoute()
   return WORKBENCH_ROUTE_STRIPS[routeId] != null
 }
 
 // ─── Platform route wrappers ─────────────────────────────────────────────────
-// Each wrapper reads route params from useWorkbenchRoute() and forwards them to
+// Each wrapper reads route params from usePlatformWorkbenchRoute() and forwards them to
 // the underlying page component. Plain components (ProjectList, CreateProjectForm)
 // register directly because they don't take params.
 
 function ProjectDetailRoute() {
-  const { routeParams } = useWorkbenchRoute()
+  const { routeParams } = usePlatformWorkbenchRoute()
   const id = Number(routeParams.id)
   return Number.isFinite(id) ? <ProjectDetail id={id} /> : null
 }
 
 function TaskKanbanRoute() {
-  const { routeParams } = useWorkbenchRoute()
+  const { routeParams } = usePlatformWorkbenchRoute()
   const projectId = Number(routeParams.projectId)
   return Number.isFinite(projectId) ? (
     <TaskKanban projectId={projectId} />
@@ -275,13 +273,13 @@ function TaskKanbanRoute() {
 }
 
 function TaskDetailRoute() {
-  const { routeParams } = useWorkbenchRoute()
+  const { routeParams } = usePlatformWorkbenchRoute()
   const taskId = Number(routeParams.taskId)
   return Number.isFinite(taskId) ? <TaskDetail taskId={taskId} /> : null
 }
 
 function CreateTaskFormRoute() {
-  const { routeParams } = useWorkbenchRoute()
+  const { routeParams } = usePlatformWorkbenchRoute()
   const projectId = Number(routeParams.projectId)
   return Number.isFinite(projectId) ? (
     <CreateTaskForm projectId={projectId} />
@@ -289,7 +287,7 @@ function CreateTaskFormRoute() {
 }
 
 function ArchiveViewRoute() {
-  const { routeParams } = useWorkbenchRoute()
+  const { routeParams } = usePlatformWorkbenchRoute()
   const projectId = Number(routeParams.projectId)
   return Number.isFinite(projectId) ? (
     <ArchiveView

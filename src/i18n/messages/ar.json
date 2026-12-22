@@ -2630,8 +2630,6 @@
       "searching": "جارٍ البحث...",
       "typeToSearch": "اكتب للبحث في المحادثات",
       "typeToSearchFiles": "اكتب للبحث في الملفات أو المجلدات",
-      "fileNameMatches": "تطابقات اسم الملف",
-      "contentMatches": "تطابقات المحتوى",
       "noResults": "لم يتم العثور على نتائج.",
       "untitledConversation": "محادثة بدون عنوان"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "الملفات",
         "changes": "التغييرات",
-        "commits": "الالتزامات",
-        "knowledgeBase": "قاعدة المعرفة"
+        "commits": "الالتزامات"
       },
       "noFolderTitle": "لا يوجد مجلد مفتوح",
       "noFolderHint": "افتح مجلدا لعرض محتواه هنا",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "عمليات الإيداع",
         "mentionGroupSkill": "المهارات",
         "mentionGroupAssistant": "المساعدون",
-        "mentionGroupContext": "مستندات المعرفة",
         "mentionManageAssistants": "إدارة المساعدين…",
         "promptSuggestionHint": "المسافة للاستخدام"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "مهارة",
       "typeRequirement": "وثيقة متطلبات",
       "typeAiIntermediate": "نتيجة وسيطة AI",
-      "typeTaskAttachment": "مرفق مهمة"
+      "typeTaskAttachment": "مرفق مهمة",
+      "tabLabel": "قاعدة المعرفة"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "مكتمل",
         "released": "منشور"
       }
+    },
+    "search": {
+      "fileNameMatches": "تطابقات اسم الملف",
+      "contentMatches": "تطابقات المحتوى"
+    },
+    "chat": {
+      "mentionGroupContext": "مستندات المعرفة"
     }
   },
   "TokenUsage": {

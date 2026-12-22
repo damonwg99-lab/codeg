@@ -8,6 +8,10 @@ import { linkConversation } from "@/lib/platform/api"
 import type { RichComposerHandle } from "@/components/chat/composer/rich-composer"
 import { editorHasReference } from "@/components/chat/composer/attachment-files"
 import type { ReferenceAttrs } from "@/components/chat/composer/types"
+import { INJECT_KB_REFS_TO_SESSION_EVENT } from "@/lib/platform/kb-reference-events"
+import type { InjectKbRefsToSessionDetail } from "@/lib/platform/kb-reference-events"
+import { usePlatformOptional } from "@/contexts/platform-context"
+import { usePlatformKbDocs } from "@/hooks/use-platform-kb-docs"
 
 /**
  * Platform composer glue for `MessageInput` — the two integration points the
@@ -142,6 +146,55 @@ export function usePlatformInjectHandler(
     },
     [editorRef]
   )
+}
+
+/**
+ * One seam for the fork's MessageInput wiring: pending task drafts, the KB
+ * docs data source for the `@` panel, and the aux-panel "inject into chat"
+ * window-event bridge. Keeping it in this hook leaves `message-input.tsx` with
+ * a single hook call instead of several hooks scattered across upstream edits.
+ */
+export function usePlatformMessageInput({
+  composerReady,
+  attachmentTabId,
+  editorRef,
+  isActive,
+}: {
+  composerReady: boolean
+  attachmentTabId?: string | null
+  editorRef: React.RefObject<RichComposerHandle | null>
+  isActive: boolean
+}) {
+  usePendingInitialDrafts(composerReady, attachmentTabId, editorRef)
+
+  const platform = usePlatformOptional()
+  const activeProjectId = platform?.activeProject?.id ?? null
+  const { kbDocs } = usePlatformKbDocs({
+    projectId: activeProjectId,
+    enabled: isActive && activeProjectId != null,
+  })
+
+  const handlePlatformInject = usePlatformInjectHandler(editorRef)
+
+  useEffect(() => {
+    if (!attachmentTabId) return
+
+    const handleInjectKbRefs = (event: Event) => {
+      const customEvent = event as CustomEvent<InjectKbRefsToSessionDetail>
+      if (!customEvent.detail) return
+      if (customEvent.detail.tabId !== attachmentTabId) return
+      handlePlatformInject(customEvent.detail.refs)
+    }
+
+    window.addEventListener(INJECT_KB_REFS_TO_SESSION_EVENT, handleInjectKbRefs)
+    return () =>
+      window.removeEventListener(
+        INJECT_KB_REFS_TO_SESSION_EVENT,
+        handleInjectKbRefs
+      )
+  }, [attachmentTabId, handlePlatformInject])
+
+  return { kbDocs }
 }
 
 /**

@@ -2630,8 +2630,6 @@
       "searching": "検索中...",
       "typeToSearch": "入力して会話を検索",
       "typeToSearchFiles": "入力してファイルまたはディレクトリを検索",
-      "fileNameMatches": "ファイル名の一致",
-      "contentMatches": "コンテンツの一致",
       "noResults": "結果が見つかりません。",
       "untitledConversation": "無題の会話"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "ファイル",
         "changes": "変更",
-        "commits": "コミット",
-        "knowledgeBase": "ナレッジベース"
+        "commits": "コミット"
       },
       "noFolderTitle": "開いているフォルダがありません",
       "noFolderHint": "フォルダを開くとここに表示されます",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "コミット",
         "mentionGroupSkill": "スキル",
         "mentionGroupAssistant": "アシスタント",
-        "mentionGroupContext": "ナレッジドキュメント",
         "mentionManageAssistants": "アシスタントを管理…",
         "promptSuggestionHint": "スペースで入力"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "スキル",
       "typeRequirement": "要件ドキュメント",
       "typeAiIntermediate": "AI中間生成物",
-      "typeTaskAttachment": "タスク添付ファイル"
+      "typeTaskAttachment": "タスク添付ファイル",
+      "tabLabel": "ナレッジベース"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "完了",
         "released": "リリース済み"
       }
+    },
+    "search": {
+      "fileNameMatches": "ファイル名の一致",
+      "contentMatches": "コンテンツの一致"
+    },
+    "chat": {
+      "mentionGroupContext": "ナレッジドキュメント"
     }
   },
   "TokenUsage": {

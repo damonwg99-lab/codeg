@@ -49,11 +49,7 @@ pub mod opencode_credentials;
 pub mod personal_agent;
 pub mod pet;
 pub mod project_boot;
-// ─── Platform handlers (Cluster A/B/C) ───
-pub mod branch_board;
-pub mod knowledge;
-pub mod project;
-pub mod task;
+pub mod platform;
 pub mod push;
 pub mod question;
 pub mod quick_messages;

@@ -88,9 +88,10 @@ fn command_names(commands: &'static str) -> impl Iterator<Item = &'static str> {
 }
 
 groups![
+    group_platform,
     group_01, group_02, group_03, group_04, group_05, group_06, group_07, group_08, group_09,
     group_10, group_11, group_12, group_13, group_14, group_15, group_16, group_17, group_18,
-    group_19, group_20, group_21, group_22, group_23, group_24, extensions, group_platform, relay, direct,
+    group_19, group_20, group_21, group_22, group_23, group_24, extensions, relay, direct,
 ];
 
 /// `crate::commands::browser`
@@ -1079,75 +1080,7 @@ mod extensions {
     }
 }
 
-// [ai-platform] The fork's platform commands (Cluster A/B/C/D/E): projects and
-// credentials, branch board, tasks and their type mappings, knowledge base and
-// the streaming file search. Kept in one group of its own so merges with main
-// never touch the upstream groups above.
-/// `crate::commands::{project, branch_board, task, knowledge, file_search}`
-mod group_platform {
-    command_group! {
-        // File content search (Cluster E).
-        crate::commands::file_search::search_files_content_streaming,
-        // Projects + zentao integration + credentials (Cluster A).
-        crate::commands::project::list_projects,
-        crate::commands::project::get_project,
-        crate::commands::project::create_project,
-        crate::commands::project::update_project,
-        crate::commands::project::delete_project,
-        crate::commands::project::list_project_repos,
-        crate::commands::project::add_project_repo,
-        crate::commands::project::update_project_repo,
-        crate::commands::project::remove_project_repo,
-        crate::commands::branch_board::git_project_branch_matrix,
-        crate::commands::branch_board::git_worktree_add_existing,
-        crate::commands::branch_board::git_worktree_remove_temp,
-        crate::commands::branch_board::list_branch_states,
-        crate::commands::branch_board::upsert_branch_state,
-        crate::commands::branch_board::git_pull_branch,
-        crate::commands::branch_board::git_delete_branch_remote,
-        crate::commands::branch_board::git_branch_diff_files,
-        crate::commands::branch_board::git_branch_diff_file,
-        crate::commands::branch_board::git_branch_own_commits,
-        crate::commands::project::scan_git_repos,
-        crate::commands::project::get_global_config,
-        crate::commands::project::set_global_config,
-        crate::commands::project::save_credential,
-        crate::commands::project::delete_credential,
-        // Tasks + task-type mapping + decomposition + branch links (Clusters A/B/D).
-        crate::commands::task::list_tasks,
-        crate::commands::task::get_task,
-        crate::commands::task::create_task,
-        crate::commands::task::update_task,
-        crate::commands::task::update_task_status,
-        crate::commands::task::delete_task,
-        crate::commands::task::link_conversation,
-        crate::commands::task::create_conversation_for_task,
-        crate::commands::task::unlink_conversation,
-        crate::commands::task::list_task_conversations,
-        crate::commands::task::get_task_by_conversation,
-        crate::commands::task::list_task_type_mappings,
-        crate::commands::task::create_task_type_mapping,
-        crate::commands::task::update_task_type_mapping,
-        crate::commands::task::delete_task_type_mapping,
-        crate::commands::task::create_decomposition,
-        // Knowledge Base: scan / docs / skills / upload / watcher (Cluster C).
-        crate::commands::knowledge::scan_knowledge_repo,
-        crate::commands::knowledge::list_knowledge_docs,
-        crate::commands::knowledge::search_knowledge_docs,
-        crate::commands::knowledge::search_knowledge_docs_fts,
-        crate::commands::knowledge::get_knowledge_doc,
-        crate::commands::knowledge::update_knowledge_doc,
-        crate::commands::knowledge::delete_knowledge_doc,
-        crate::commands::knowledge::list_skills,
-        crate::commands::knowledge::upload_kb_doc,
-        crate::commands::knowledge::upload_task_attachment,
-        crate::commands::knowledge::upload_task_ai_intermediate_doc,
-        crate::commands::knowledge::init_knowledge_repo,
-        crate::commands::knowledge::read_kb_doc_content,
-        crate::commands::knowledge::start_kb_watch,
-        crate::commands::knowledge::stop_kb_watch,
-    }
-}
+mod group_platform;
 
 /// `crate::commands::relay`, relay access (remote access through a relay)
 mod relay {

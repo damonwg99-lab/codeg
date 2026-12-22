@@ -56,7 +56,7 @@ import { useGitQuickActions } from "@/hooks/use-git-quick-actions"
 import type { FolderDetail, GitBranchList } from "@/lib/types"
 import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
 import { useTabActions } from "@/contexts/tab-context"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { useGitCredential } from "@/contexts/git-credential-context"
 
 type ConfirmAction = {
@@ -124,7 +124,7 @@ export const RepoGitOperations = forwardRef<
   const folderId = folder?.id ?? 0
   const openWorktreeFolder = useAppWorkspaceStore((s) => s.openWorktreeFolder)
   const { openNewConversationTab } = useTabActions()
-  const { openConversations } = useWorkbenchRoute()
+  const { openConversations } = usePlatformWorkbenchRoute()
   const { withCredentialRetry } = useGitCredential()
   const switchToBranch = useSwitchToBranch()
 

@@ -2630,8 +2630,6 @@
       "searching": "Recherche...",
       "typeToSearch": "Tapez pour rechercher des conversations",
       "typeToSearchFiles": "Tapez pour rechercher des fichiers ou répertoires",
-      "fileNameMatches": "Correspondances de nom",
-      "contentMatches": "Correspondances de contenu",
       "noResults": "Aucun résultat trouvé.",
       "untitledConversation": "Conversation sans titre"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "Fichiers",
         "changes": "Changements",
-        "commits": "Validations",
-        "knowledgeBase": "Base de connaissances"
+        "commits": "Validations"
       },
       "noFolderTitle": "Aucun dossier ouvert",
       "noFolderHint": "Ouvrez un dossier pour voir son contenu ici",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "Commits",
         "mentionGroupSkill": "Compétences",
         "mentionGroupAssistant": "Assistants",
-        "mentionGroupContext": "Documents de connaissances",
         "mentionManageAssistants": "Gérer les assistants…",
         "promptSuggestionHint": "Espace pour utiliser"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "Compétence",
       "typeRequirement": "Document de requirement",
       "typeAiIntermediate": "Résultat intermédiaire IA",
-      "typeTaskAttachment": "Attachement de tâche"
+      "typeTaskAttachment": "Attachement de tâche",
+      "tabLabel": "Base de connaissances"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "Terminé",
         "released": "Publié"
       }
+    },
+    "search": {
+      "fileNameMatches": "Correspondances de nom",
+      "contentMatches": "Correspondances de contenu"
+    },
+    "chat": {
+      "mentionGroupContext": "Documents de connaissances"
     }
   },
   "TokenUsage": {

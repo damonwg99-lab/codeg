@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl"
 import type { TaskInfo, TaskStatus } from "@/lib/platform/types"
 import { listTasks } from "@/lib/platform/api"
 import { Badge } from "@/components/ui/badge"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { TASK_STATUS_COLORS } from "@/lib/platform/types"
 
 interface Props {
@@ -22,7 +22,7 @@ export function ArchiveView({
   filterPriority,
 }: Props) {
   const t = useTranslations("Platform")
-  const { setRoute } = useWorkbenchRoute()
+  const { setRoute } = usePlatformWorkbenchRoute()
   const [tasks, setTasks] = useState<TaskInfo[]>([])
   const [loading, setLoading] = useState(true)
 

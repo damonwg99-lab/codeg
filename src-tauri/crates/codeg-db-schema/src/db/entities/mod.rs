@@ -74,6 +74,7 @@ pub mod platform_task;
 pub mod platform_task_conversation;
 pub mod platform_task_decomposition;
 pub mod platform_task_type_mapping;
+pub mod platform_prelude;
 pub mod token_usage_sync;
 pub mod token_usage_turn;
 pub mod tool_approval;

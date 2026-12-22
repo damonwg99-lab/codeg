@@ -2630,8 +2630,6 @@
       "searching": "Buscando...",
       "typeToSearch": "Escribe para buscar conversaciones",
       "typeToSearchFiles": "Escribe para buscar archivos o directorios",
-      "fileNameMatches": "Coincidencias de nombre",
-      "contentMatches": "Coincidencias de contenido",
       "noResults": "No se encontraron resultados.",
       "untitledConversation": "Conversación sin título"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "Archivos",
         "changes": "Cambios",
-        "commits": "Confirmaciones",
-        "knowledgeBase": "Base de conocimiento"
+        "commits": "Confirmaciones"
       },
       "noFolderTitle": "No hay carpeta abierta",
       "noFolderHint": "Abre una carpeta para ver su contenido aquí",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "Commits",
         "mentionGroupSkill": "Habilidades",
         "mentionGroupAssistant": "Asistentes",
-        "mentionGroupContext": "Documentos de conocimiento",
         "mentionManageAssistants": "Gestionar asistentes…",
         "promptSuggestionHint": "Espacio para usar"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "Habilidad",
       "typeRequirement": "Documento de requisitos",
       "typeAiIntermediate": "Resultado intermedio IA",
-      "typeTaskAttachment": "Adjunto de tarea"
+      "typeTaskAttachment": "Adjunto de tarea",
+      "tabLabel": "Base de conocimiento"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "Hecho",
         "released": "Publicado"
       }
+    },
+    "search": {
+      "fileNameMatches": "Coincidencias de nombre",
+      "contentMatches": "Coincidencias de contenido"
+    },
+    "chat": {
+      "mentionGroupContext": "Documentos de conocimiento"
     }
   },
   "TokenUsage": {

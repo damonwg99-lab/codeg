@@ -4,7 +4,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -38,10 +37,7 @@ import { useWorkspaceStateStore } from "@/hooks/use-workspace-state-store"
 import { detectPlatform } from "@/hooks/use-platform"
 import { findOwningFolder } from "@/lib/file-open-target"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
-import {
-  RightPanelFolderScopeBar,
-  useRightPanelFolderScope,
-} from "@/components/layout/right-panel-folder-scope"
+import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
 import {
   AuxTabFrame,
   AuxTabHeader,
@@ -1165,13 +1161,14 @@ export function FileTreeTab() {
   // fetch effects) rides the deferred folder; same-path metadata churn is a
   // no-op since the tree derives from the store snapshot, not folder identity.
   const { activeFolder } = useActiveFolder()
-  const repoScope = useRightPanelFolderScope(activeFolder)
   const {
+    folder,
+    folderStale,
+    liveFolder,
+    scopeBar: repoSwitcher,
     isOverridden: scopeIsOverridden,
     followActiveFolder: followActiveFolderScope,
-  } = repoScope
-  const liveFolder = repoScope.targetFolder
-  const folder = useDeferredValue(liveFolder)
+  } = useRightPanelScopedFolder(activeFolder)
   // True while the deferred render lags a sibling-folder switch. During that
   // gap we render the loading skeleton (below) instead of the PREVIOUS folder's
   // tree: besides keeping the heavy rebuild off the switch, unmounting those
@@ -1180,7 +1177,6 @@ export function FileTreeTab() {
   // folderId is omitted — see resolveTargetFolder) and open/diff a same-named
   // file under the wrong folder. Also gates the reveal effect below. Clears the
   // instant the deferred render catches up.
-  const folderStale = liveFolder?.id !== folder?.id
   const tabs = useTabStore((s) => s.tabs)
   const activeTabId = useTabStore((s) => s.activeTabId)
   const { createTerminalInDirectory } = useTerminalContext()
@@ -2938,13 +2934,6 @@ export function FileTreeTab() {
     )
   }
 
-  const repoSwitcher = (
-    <RightPanelFolderScopeBar
-      options={repoScope.options}
-      targetFolder={liveFolder}
-      onSelect={repoScope.selectFolder}
-    />
-  )
 
   // `folderStale` forces the skeleton over the previous folder's tree while the
   // deferred render catches up to the switch (its nodes are still loaded, so the

@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl"
 import { Plus, FolderOpen, Check } from "lucide-react"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { usePlatform } from "@/contexts/platform-context"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,7 +22,7 @@ function resolveProjectStatusLabel(
 
 export function ProjectList() {
   const t = useTranslations("Platform")
-  const { setRoute } = useWorkbenchRoute()
+  const { setRoute } = usePlatformWorkbenchRoute()
   const { activeProjectId, setActiveProjectId, projects, loadingProjects } =
     usePlatform()
 

@@ -58,7 +58,7 @@ import {
 } from "@/components/ui/select"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
+import { usePlatformWorkbenchRoute } from "@/contexts/platform-workbench-route-context"
 import { usePlatform } from "@/contexts/platform-context"
 import { useTabContext } from "@/contexts/tab-context"
 import { useAppWorkspace } from "@/contexts/app-workspace-shim"
@@ -135,7 +135,7 @@ function resolvePriorityLabel(
 export function TaskDetail({ taskId }: { taskId: number }) {
   const t = useTranslations("Platform")
   const { setRoute, routeParams, fromRoute, back, openConversations } =
-    useWorkbenchRoute()
+    usePlatformWorkbenchRoute()
   const { activeProject } = usePlatform()
   const { openTab, closeConversationTab } = useTabContext()
   const { conversations: allConversations, refreshConversations } =
@@ -275,8 +275,8 @@ export function TaskDetail({ taskId }: { taskId: number }) {
   useEffect(() => {
     if (!contextPanelOpen || !activeProject) return
     let cancelled = false
-    setKbLoading(true)
     async function loadKB() {
+      setKbLoading(true)
       try {
         const allDocs = await listKnowledgeDocs({
           projectId: activeProject!.id,

@@ -12,6 +12,7 @@ import {
 
 import { getActiveRemoteConnectionId } from "@/lib/transport"
 import { useWorkbenchRouteStore } from "@/stores/workbench-route-store"
+import type { PlatformWorkbenchRouteId } from "@/lib/platform/routes"
 
 /**
  * The view occupying the main content region. `"conversations"` is the default
@@ -26,13 +27,6 @@ export type WorkbenchRouteId =
   | "conversations"
   | "personalAgent"
   | "automations"
-  | "project-list"
-  | "project-detail"
-  | "create-project"
-  | "task-kanban"
-  | "task-detail"
-  | "create-task"
-  | "archive-view"
   | "tasks"
   | "forge"
   | "tokenUsage"
@@ -45,36 +39,15 @@ export type WorkbenchRouteId =
   /** None of these on screen: the phone UI's own screens (its inbox, its
    *  conversation list, "me") — no conversation and no page is shown. */
   | "away"
+  | PlatformWorkbenchRouteId
 
 interface WorkbenchRouteContextValue {
   routeId: WorkbenchRouteId
-  /** Route params (id, projectId, taskId, etc.) for the active route. */
-  routeParams: Record<string, string | number>
-  /** The route the user navigated FROM (for back-button logic).
-   *  Null means no recorded origin — fall back to default. */
-  fromRoute: WorkbenchRouteId | null
-  /** Params of the origin route (e.g. { projectId } for task-kanban). */
-  fromParams: Record<string, string | number>
   /** Convenience for the common branch — `routeId === "conversations"`. */
   isConversations: boolean
-  /**
-   * Navigate to a workbench route.
-   *  - Passing `from` records the origin so `back()` can return to it (the
-   *    list → detail drill replaces the detail in place).
-   *  - Without `from`, opens a fresh top-level page like the sidebar entries.
-   */
-  setRoute: (
-    id: WorkbenchRouteId,
-    params?: Record<string, string | number>,
-    from?: {
-      routeId: WorkbenchRouteId
-      params?: Record<string, string | number>
-    }
-  ) => void
+  setRoute: (id: WorkbenchRouteId) => void
   /** Sugar for returning to the conversation workspace. */
   openConversations: () => void
-  /** Pop back to the recorded origin route (no-op if none). */
-  back: () => void
 }
 
 const WorkbenchRouteContext = createContext<WorkbenchRouteContextValue | null>(
@@ -189,54 +162,14 @@ export function WorkbenchRouteProvider({
     if (keepHome) keepHomeRoute(routeId)
   }, [keepHome, routeId])
 
-  // [ai-platform] Route params + back stack, layered on main's provider.
-  const [routeParams, setRouteParams] = useState<
-    Record<string, string | number>
-  >({})
-  const [fromRoute, setFromRoute] = useState<WorkbenchRouteId | null>(null)
-  const [fromParams, setFromParams] = useState<Record<string, string | number>>(
-    {}
-  )
-
+  const setRoute = useCallback((id: WorkbenchRouteId) => {
+    setRouteId(id)
+    requestRoute(id)
+  }, [])
   const openConversations = useCallback(() => {
     setRouteId("conversations")
-    setRouteParams({})
-    setFromRoute(null)
-    setFromParams({})
     requestRoute("conversations")
   }, [])
-
-  const setRoute = useCallback(
-    (
-      id: WorkbenchRouteId,
-      params?: Record<string, string | number>,
-      from?: {
-        routeId: WorkbenchRouteId
-        params?: Record<string, string | number>
-      }
-    ) => {
-      if (id === "conversations") {
-        openConversations()
-        return
-      }
-      setRouteId(id)
-      requestRoute(id)
-      setRouteParams(params ?? {})
-      setFromRoute(from?.routeId ?? null)
-      setFromParams(from?.params ?? {})
-    },
-    [openConversations]
-  )
-
-  const back = useCallback(() => {
-    if (fromRoute == null) return
-    setRouteId(fromRoute)
-    requestRoute(fromRoute)
-    setRouteParams(fromParams)
-    setFromRoute(null)
-    setFromParams({})
-  }, [fromRoute, fromParams])
-
   // Told outside React too: the presence heartbeat reports the session in
   // front only while the conversations are what this window shows.
   useEffect(() => {
@@ -251,23 +184,11 @@ export function WorkbenchRouteProvider({
   const value = useMemo<WorkbenchRouteContextValue>(
     () => ({
       routeId,
-      routeParams,
-      fromRoute,
-      fromParams,
       isConversations: routeId === "conversations",
       setRoute,
       openConversations,
-      back,
     }),
-    [
-      routeId,
-      routeParams,
-      fromRoute,
-      fromParams,
-      setRoute,
-      openConversations,
-      back,
-    ]
+    [routeId, setRoute, openConversations]
   )
 
   return (

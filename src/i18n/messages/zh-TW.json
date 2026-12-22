@@ -2630,8 +2630,6 @@
       "searching": "搜尋中...",
       "typeToSearch": "輸入關鍵字搜尋會話",
       "typeToSearchFiles": "輸入關鍵字搜尋檔案或目錄",
-      "fileNameMatches": "檔案名稱匹配",
-      "contentMatches": "內容匹配",
       "noResults": "找不到結果。",
       "untitledConversation": "未命名會話"
     },
@@ -2795,8 +2793,7 @@
       "tabs": {
         "files": "檔案",
         "changes": "變更",
-        "commits": "提交",
-        "knowledgeBase": "知識庫"
+        "commits": "提交"
       },
       "noFolderTitle": "尚無開啟的資料夾",
       "noFolderHint": "開啟一個資料夾後可在此查看",
@@ -3802,7 +3799,6 @@
         "mentionGroupCommit": "提交",
         "mentionGroupSkill": "技能",
         "mentionGroupAssistant": "助手",
-        "mentionGroupContext": "知識庫文件",
         "mentionManageAssistants": "管理助手…",
         "promptSuggestionHint": "空白鍵填入"
       },
@@ -8060,7 +8056,8 @@
       "typeSkill": "技能",
       "typeRequirement": "需求文件",
       "typeAiIntermediate": "AI 中間產物",
-      "typeTaskAttachment": "任務附件"
+      "typeTaskAttachment": "任務附件",
+      "tabLabel": "知識庫"
     },
     "inject": {
       "groupLabel": {
@@ -8104,6 +8101,13 @@
         "done": "已完成",
         "released": "已發佈"
       }
+    },
+    "search": {
+      "fileNameMatches": "檔案名稱匹配",
+      "contentMatches": "內容匹配"
+    },
+    "chat": {
+      "mentionGroupContext": "知識庫文件"
     }
   },
   "TokenUsage": {
