@@ -42,6 +42,9 @@ export type WorkbenchRouteId =
   /** An extension's full page (plan deltas D44): which one is kept in
    *  memory by the extensions store (`pageTarget`), not in the route. */
   | "extension"
+  /** None of these on screen: the phone UI's own screens (its inbox, its
+   *  conversation list, "me") — no conversation and no page is shown. */
+  | "away"
 
 interface WorkbenchRouteContextValue {
   routeId: WorkbenchRouteId
@@ -144,12 +147,49 @@ function keepHomeRoute(id: WorkbenchRouteId) {
   }
 }
 
-export function WorkbenchRouteProvider({ children }: { children: ReactNode }) {
-  const [routeId, setRouteId] = useState<WorkbenchRouteId>(() =>
-    typeof window === "undefined" ? "conversations" : lastHomeRoute()
-  )
-  useEffect(() => keepHomeRoute(routeId), [routeId])
+type RouteRequestListener = (id: WorkbenchRouteId) => void
+const routeRequestListeners = new Set<RouteRequestListener>()
 
+/**
+ * Every request to change the route — `setRoute`, `openConversations` — as
+ * it is made, including one for the route already shown. For a host that
+ * navigates by itself (the phone UI, where the pages are screens on a stack
+ * and "the conversations" means the conversation just opened): the route
+ * still changes as asked; the listener moves its own navigation along.
+ */
+export function subscribeWorkbenchRouteRequests(
+  listener: RouteRequestListener
+): () => void {
+  routeRequestListeners.add(listener)
+  return () => {
+    routeRequestListeners.delete(listener)
+  }
+}
+
+function requestRoute(id: WorkbenchRouteId) {
+  for (const listener of [...routeRequestListeners]) listener(id)
+}
+
+export function WorkbenchRouteProvider({
+  children,
+  keepHome = true,
+}: {
+  children: ReactNode
+  /** Keep the home view shown last for the next opening (the workspace's
+   *  windows). Off for the phone UI, whose route follows its own tabs and
+   *  must not decide where the workspace opens next. */
+  keepHome?: boolean
+}) {
+  const [routeId, setRouteId] = useState<WorkbenchRouteId>(() =>
+    typeof window === "undefined" || !keepHome
+      ? "conversations"
+      : lastHomeRoute()
+  )
+  useEffect(() => {
+    if (keepHome) keepHomeRoute(routeId)
+  }, [keepHome, routeId])
+
+  // [ai-platform] Route params + back stack, layered on main's provider.
   const [routeParams, setRouteParams] = useState<
     Record<string, string | number>
   >({})
@@ -163,6 +203,7 @@ export function WorkbenchRouteProvider({ children }: { children: ReactNode }) {
     setRouteParams({})
     setFromRoute(null)
     setFromParams({})
+    requestRoute("conversations")
   }, [])
 
   const setRoute = useCallback(
@@ -179,6 +220,7 @@ export function WorkbenchRouteProvider({ children }: { children: ReactNode }) {
         return
       }
       setRouteId(id)
+      requestRoute(id)
       setRouteParams(params ?? {})
       setFromRoute(from?.routeId ?? null)
       setFromParams(from?.params ?? {})
@@ -189,6 +231,7 @@ export function WorkbenchRouteProvider({ children }: { children: ReactNode }) {
   const back = useCallback(() => {
     if (fromRoute == null) return
     setRouteId(fromRoute)
+    requestRoute(fromRoute)
     setRouteParams(fromParams)
     setFromRoute(null)
     setFromParams({})
@@ -200,6 +243,10 @@ export function WorkbenchRouteProvider({ children }: { children: ReactNode }) {
     useWorkbenchRouteStore.setState({ route: routeId })
     return () => useWorkbenchRouteStore.setState({ route: null })
   }, [routeId])
+  useEffect(() => {
+    useWorkbenchRouteStore.setState({ openConversations })
+    return () => useWorkbenchRouteStore.setState({ openConversations: null })
+  }, [openConversations])
 
   const value = useMemo<WorkbenchRouteContextValue>(
     () => ({

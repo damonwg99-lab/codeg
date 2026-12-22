@@ -200,7 +200,6 @@ export const ConversationHeaderFolderPicker = memo(
                 ? { retargetTabId: ownTab.id }
                 : {}),
             })
-            toast.success(t("toasts.folderChanged", { name: target.name }))
           } catch (err) {
             console.error(
               "[ConversationHeaderFolderPicker] switch folder failed:",
@@ -220,7 +219,6 @@ export const ConversationHeaderFolderPicker = memo(
                 ? { retargetTabId: ownTab.id }
                 : undefined
             )
-            toast.success(t("toasts.switchedToChatMode"))
           } catch (err) {
             console.error(
               "[ConversationHeaderFolderPicker] switch to chat mode failed:",
@@ -335,7 +333,6 @@ export const ConversationFolderBranchPicker = memo(
               // The surface owns what "switch folder" means for it — a canvas
               // card retargets its own draft rather than opening a tab.
               override.onSelectFolder(target.id, target.path)
-              toast.success(t("toasts.folderChanged", { name: target.name }))
               return
             }
             try {
@@ -354,7 +351,6 @@ export const ConversationFolderBranchPicker = memo(
                   ? { retargetTabId: ownTab!.id }
                   : {}),
               })
-              toast.success(t("toasts.folderChanged", { name: target.name }))
             } catch (err) {
               console.error(
                 "[ConversationFolderBranchPicker] switch folder failed:",
@@ -370,7 +366,6 @@ export const ConversationFolderBranchPicker = memo(
           onSelectChatMode={() => {
             if (override) {
               override.onSelectChatMode()
-              toast.success(t("toasts.switchedToChatMode"))
               return
             }
             try {
@@ -381,7 +376,6 @@ export const ConversationFolderBranchPicker = memo(
                   ? { retargetTabId: ownTab!.id }
                   : undefined
               )
-              toast.success(t("toasts.switchedToChatMode"))
             } catch (err) {
               console.error(
                 "[ConversationFolderBranchPicker] switch to chat mode failed:",

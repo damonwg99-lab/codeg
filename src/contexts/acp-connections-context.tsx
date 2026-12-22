@@ -7166,6 +7166,15 @@ export function AcpConnectionsProvider({ children }: { children: ReactNode }) {
                   agent: agentLabel,
                   detail: e.message,
                 })
+              // codex-acp 2.16 reopens a thread with the permissions codex
+              // stored for it, and refuses one that none of the modes it offers
+              // now represents (a managed requirement removed that mode). A
+              // sandbox mode set in Codex's settings is passed up front and
+              // wins over the stored permissions, so the message points there.
+              case "permissions_mismatch":
+                return t("backendErrors.sessionLoadPermissionsMismatch", {
+                  agent: agentLabel,
+                })
               case "session_archived":
                 return recoveryCommand
                   ? t("backendErrors.sessionArchived", {
@@ -9283,11 +9292,14 @@ export function AcpConnectionsProvider({ children }: { children: ReactNode }) {
     async (contextKey: string, requestId: string, optionId: string) => {
       const conn = storeRef.current.connections.get(contextKey)
       if (!conn) {
-        console.error(
-          "[AcpConnections] respondPermission: no connection for",
-          contextKey
+        // Throw, don't silently return (as `answerQuestion` below): the
+        // permission card awaits this and holds its options disabled and its
+        // collapse locked until it settles. A quiet resolve clears nothing, so
+        // the card would sit "sending" for good; the throw routes to its
+        // retryable inline error instead.
+        throw new Error(
+          `[AcpConnections] respondPermission: no connection for ${contextKey}`
         )
-        return
       }
       try {
         lastActivityRef.current.set(contextKey, Date.now())
