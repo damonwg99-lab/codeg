@@ -272,6 +272,16 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 合入发布：用户测试通过后快进合入 `release/ai-platform` @ `153bd725f`；版本升 `1.2.17`；tag `v1.2.17` 已推送 origin
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.58.1.md`
 
+### v0.58.2（2026-12-23，任务 91）
+- 分支：`release/ai-platform-merge-main-v0.58.2`（自 `release/ai-platform` @ `ebc5c6456` 切出），备份 `backup/release/ai-platform-pre-main-merge-91-v0.58.2`；合并提交 `12cc84c1b`；版本保持 `1.2.17`
+- 上游：`origin/main` v0.58.2 @ `931ba1512`（相对 v0.58.1 新增 21 commits / 157 files；交集 17 文件）
+- 冲突仅 4 个机械冲突：version ×3（保留二开 `1.2.17` 及二开 updater 配置）+ `Cargo.lock`（取 main 后 cargo 重建，补回二开 rayon/yaml-rust2）；i18n 10 文件、`connection.rs`、`acp.rs`、`src/lib/api.ts` 自动合并且二开接缝保留（`[ai-platform]` 52 处）
+- 上游重点：Mobile 2.1.0/2.1.1（iPhone Duo、已完成会话隐藏、Android 17 本地网络权限、长列表优化）、remote-access 设备排序、ACP 版本升级（OpenCode 2.6.7 / Qoder 1.2.3 / ZCode 0.118.5 / codex-acp 2.17.0）、claude-agent-acp 0.119.2
+- 用户决策记录：确认按方案执行；版本保持 `1.2.17`；快速验证；不推送、不合入 `release/ai-platform`
+- 验证：`pnpm install --frozen-lockfile` ✅ / `pnpm build` ✅ / 桌面 `cargo check` ✅（6m09s）/ server `cargo check` ✅（3m14s）/ 定向 vitest（28 文件 643 用例）✅ / 变更 TS eslint ✅ / `scripts/post-merge-check.ps1` ✅
+- 合入：用户测试通过后快进合入 `release/ai-platform` @ `12cc84c1b`；版本升 `1.2.18`（`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / `codeg-mcp` `cargo check` ✅ / `post-merge-check` ✅）；`release/ai-platform` 与 tag `v1.2.18` 已推送 origin
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.58.2.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
