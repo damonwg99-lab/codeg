@@ -259,6 +259,18 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / 定向 vitest（17 文件 400 用例）✅ / 广域 vitest（`src/contexts`、`src/hooks`、`src/components/layout`、`src/components/workbench`、`src/i18n`、`src/components/platform`、`search-command-dialog`、`message-input`：124 文件 2080 用例）✅ / 变更文件 eslint ✅ / post-merge-check ✅
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/refactor-conflict-surface.md`
 
+### v0.58.1（2026-12-23，任务 91）
+- 分支：`release/ai-platform-merge-main-v0.58.1`（基于 `refactor/platform-upstream-decoupling-20261222` @ `1ceb09a7d` 接续切出），合并提交 `228b3565e`；版本保持 `1.2.16`
+- 上游：`origin/main` v0.58.1 @ `c161a8d3a`（含 0.58.0/0.58.1；相对 v0.57.0 新增 28 commits / 141 files；双方改动重叠 28 文件）
+- 上游重点：Antigravity agy 1.6.2 + ask 卡片/token 归属、Claude Opus/Sonnet 5.6、composer/agent 设置选择、usage-limits 刷新、mobile 边缘返回手势、relay 修复；**workspace island tabs 重构**（`6899cebe3` 新增 `island-tab.tsx`/`WorkbenchTitleAsTab`，删除 `aux-panel-tab-header.tsx`）；**aux-panel 空状态页**（`fb11a2909`）；上游同时修改 10 个 i18n messages 文件
+- 冲突仅 8 文件：4 机械（version ×3 + `Cargo.lock`）+ 4 前端（`layout.tsx`、`aux-panel-file-tree-tab.tsx`、`aux-panel-git-changes-tab.tsx`、`aux-panel-git-log-tab.tsx`）
+- 冲突解决：`layout.tsx` 采用 main `WorkbenchTitleAsTab` 结构，`PlatformShellProvider` 包 `FolderLayoutShell` 不变，岛内保留 `<WorkbenchOverlaySplit />`；三个 aux tab 采用 main 精简 body 结构（删除 `AuxTabFrame/AuxTabHeader` 引用），把二开 `useRightPanelScopedFolder` 的 `{repoSwitcher}` 挂回普通/loading/error/no-repo 分支内容顶部
+- 收敛验证：上次重构后，i18n 10 文件、`workbench-route-context`、`message-input`、`web/runtime.rs`、Rust 注册表等接缝均 **无冲突、无隐形编译错误**（上游本次改动 i18n 也自动合并）
+- 环境坑：合并后 Windows 工作树上游文件为 CRLF，`conversation-detail-panel-layout.test.ts` 源码扫描 `\n` 首次失败；将该文件工作树行尾归一 LF 后 33/33 通过（Git 内容不变）
+- 验证（快速模式）：`pnpm build` ✅ / 桌面 `cargo check` ✅（8m43s）/ server `cargo check` ✅（4m44s）/ `cargo check -p codeg-mcp` ✅ / 定向 vitest（21 文件 476 用例）✅ / 变更 TS eslint ✅ / `scripts/post-merge-check.ps1` ✅（版本一致、`[ai-platform]` 标记 51）
+- 用户决策记录：基于重构分支接续切出；版本保持 `1.2.16`；快速验证；不推送、不合入 `release/ai-platform`
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.58.1.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
@@ -266,10 +278,10 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 冲突面变化：`content-parts-renderer.tsx` 已与上游一致；adapter 只剩 `stripCodegInjection`；detail-panel 只剩 `flushPendingTaskLink`；message-input 由 11 个二开 hunk 降到 9 个
 - 详见 `_knowledge/.private/tasks/91/ai-intermediate/task-entry-removal-v0.49.0.md`
 
-### 接入点清单补充（v0.57.0 起）
-- `src/app/workspace/layout.tsx`：provider 树已抽到 `src/components/workspace/workspace-providers.tsx`；二开 `PlatformShellProvider` 在 `WorkspaceLayout` 中包住 `FolderLayoutShell`，`WorkbenchOverlaySplit` 位于桌面 `WorkspaceContent` 的 route island 内
+### 接入点清单补充（v0.57.0 起；v0.58.0 后已变化）
+- `src/app/workspace/layout.tsx`：provider 树已抽到 `src/components/workspace/workspace-providers.tsx`；二开 `PlatformShellProvider` 在 `WorkspaceLayout` 中包住 `FolderLayoutShell`；桌面 route overlay 由 main `WorkbenchTitleAsTab` 包裹（模板：岛内保留 `<WorkbenchOverlaySplit />` 替换 `WorkbenchRoutePage`）
 - `src-tauri/src/web/runtime.rs`：桌面 `AppState` 构造（`desktop_app_state`）在此；二开已无 `platform_manager` 字段（改为 `global_platform_manager()`）
-- `src/components/layout/aux-panel-tab-header.tsx`：main 新增 `AuxTabFrame/AuxTabHeader`；二开 `RightPanelFolderScopeBar` 紧随 main header 之下
+- `aux-panel` 岛标题（v0.58.0 重构）：main 已删除 `aux-panel-tab-header.tsx` 及 `AuxTabFrame/AuxTabHeader`，标题/工具栏统一由 `aux-panel.tsx` 的 island tab 渲染；二开 `RightPanelFolderScopeBar` 回到各 tab 内容顶部（普通/loading/error/no-repo 分支均有）
 - `src/components/chat/composer/rich-composer.tsx`：prompt suggestion 的接受由 main 接管；二开只保留 `usePlatformMessageInput` 接线
 - CI：上游新增 `mobile-check.yml` / `mobile-release.yml` / `push-release.yml` / `relay-release.yml`，用户确认全部保留
 
