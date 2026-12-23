@@ -1167,7 +1167,9 @@
       "gcpLocationLabel": "GCP location",
       "missingGeminiApiKey": "Enter a Gemini API key, or pick a different authentication method — sessions will fail to start without it.",
       "missingAgentPlatformConfig": "Enter an API key, or both a project and a location — sessions will fail to start without one of the two.",
-      "settingsFileHint": "Eigene Einstellungsdatei der Antigravity-CLI (nur zur Ansicht – codeg überschreibt sie nicht).",
+      "settingsFileHint": "Eigene Einstellungsdatei der Antigravity-CLI. codeg schreibt nur die Einstellung für das KI-Guthaben hinein.",
+      "aiCreditsLabel": "KI-Guthaben verwenden",
+      "aiCreditsHint": "Ist das Kontingent des Tarifs aufgebraucht, geht es mit dem KI-Guthaben weiter, das dein Konto bereits hat. Das verbraucht Guthaben. Für die privaten Tarife Google AI Pro und Ultra. `agy` im Terminal nutzt dieselbe Einstellung.",
       "save": "Save",
       "permissionsTitle": "Berechtigungen",
       "permissionModeLabel": "Berechtigungsmodus",
@@ -3338,6 +3340,7 @@
     "gitChangesTab": {
       "workspace": "Arbeitsbereich",
       "noChanges": "Keine lokalen Änderungen",
+      "noChangesHint": "Der Arbeitsbaum ist sauber. Geänderte Dateien erscheinen hier.",
       "notAGitRepoTitle": "Kein Git-Repository",
       "notAGitRepoHint": "Initialisiere Git über das Branch-Menü oben oder öffne ein bestehendes Repository.",
       "trackedChanges": "Verfolgte Änderungen ({count})",
@@ -3725,11 +3728,11 @@
       "chatInput": {
         "connecting": "Verbinden...",
         "agentResponding": "{agent} antwortet...",
-        "sendMessage": "Tippen Sie / für Befehle und Skills · @ zum Erwähnen von Dateien, Agenten u. a.",
+        "sendMessage": "/ für Befehle, @ zum Erwähnen von Agenten, Dateien u. a.",
         "askAnything": "Frag einfach"
       },
       "messageInput": {
-        "askAnything": "Tippen Sie / für Befehle und Skills · @ zum Erwähnen von Dateien, Agenten u. a.",
+        "askAnything": "/ für Befehle, @ zum Erwähnen von Agenten, Dateien u. a.",
         "removeAttachmentAria": "{name} entfernen",
         "attachFiles": "Dateien anhängen",
         "addActions": "Hinzufügen",
@@ -3755,11 +3758,13 @@
         "toggleOn": "Ein",
         "toggleOff": "Aus",
         "agentSettings": "Agent-Einstellungen",
+        "agentList": "Agenten",
+        "agentLocked": "In einer bestehenden Unterhaltung kann der Agent nicht gewechselt werden",
+        "noAgentSettings": "Keine Einstellungen verfügbar",
         "searchModel": "Modelle suchen...",
         "searchModelAria": "Modelle suchen",
         "modelListLabel": "Modelle",
         "recommendedBadge": "Empfohlen",
-        "recommendedValue": "Empfohlen: {value}",
         "effortRange": "Denkaufwand: {range}",
         "searchOptions": "Optionen suchen...",
         "searchOptionsAria": "Optionen suchen",
@@ -3823,7 +3828,7 @@
         "agentAdapterNotInstalled": "Der ACP-Adapter von {agent} ist nicht installiert (unabhängig von deiner eigenen CLI) · in den Agents-Einstellungen installieren"
       },
       "welcomePanel": {
-        "greeting": "Was möchtest du heute <highlight>machen</highlight>?",
+        "greeting": "Was möchtest du <highlight>machen</highlight>?",
         "tips": {
           "tileTabs": "Klicke mit der rechten Maustaste auf einen Konversations-Tab und wähle Kachelansicht, um mehrere Sitzungen nebeneinander zu sehen.",
           "pinTab": "Doppelklicke auf einen Konversations-Tab, um ihn anzuheften – so wird er nicht von einer neuen Sitzung automatisch ersetzt.",
@@ -3886,6 +3891,8 @@
       },
       "agentSelector": {
         "noEnabledAgents": "Keine aktivierten Agenten",
+        "noEnabledAgentsHint": "Aktiviere einen Agenten, um eine Unterhaltung zu beginnen.",
+        "noAgent": "Kein Agent",
         "openAgentsSettings": "Agenten-Einstellungen öffnen",
         "notInstalled": "Nicht installiert",
         "moreAgents": "Weitere Agenten ({count})"
@@ -8257,6 +8264,14 @@
     "title": "Repository-Panel",
     "pickFolder": "Projektordner wählen",
     "noRemote": "Dieser Ordner hat kein erkennbares Forge-Remote (origin)",
+    "noRemoteTitle": "Kein Forge-Remote",
+    "unsupportedHostTitle": "Nicht unterstützte Forge",
+    "emptyOpenIssues": "Keine offenen Issues",
+    "emptyOpenPrs": "Keine offenen Pull Requests",
+    "emptyOpenMrs": "Keine offenen Merge Requests",
+    "emptyOpenIssuesHint": "Lege ein neues Issue an oder sieh dir geschlossene unter Alle an.",
+    "emptyOpenChangesHint": "Geschlossene und gemergte stehen unter Alle.",
+    "showAllStates": "Alle anzeigen",
     "errors": {
       "noAccount": "Für {host} ist kein {provider}-Konto konfiguriert. Füge unter Einstellungen → Versionskontrolle eines hinzu, um dieses Repository zu laden.",
       "unsupportedHost": "Das Repository-Panel unterstützt nur GitHub, GitLab, Gitea und CNB, und {host} wird als keines davon erkannt. Falls es sich um eine selbst gehostete GitHub-Enterprise-, GitLab-, Gitea-, Forgejo- oder CNB-Instanz handelt, füge unter Einstellungen → Versionskontrolle ein Konto dafür hinzu.",

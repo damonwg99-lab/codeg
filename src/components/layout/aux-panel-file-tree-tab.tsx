@@ -14,14 +14,7 @@ import {
 } from "react"
 import { revealItemInDir, subscribe } from "@/lib/platform"
 import ignore from "ignore"
-import {
-  Check,
-  ChevronRight,
-  FilePlus,
-  FolderPlus,
-  Link2,
-  RefreshCw,
-} from "lucide-react"
+import { Check, ChevronRight, Link2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { useActiveFolder } from "@/contexts/active-folder-context"
@@ -38,11 +31,6 @@ import { detectPlatform } from "@/hooks/use-platform"
 import { findOwningFolder } from "@/lib/file-open-target"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
 import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
-import {
-  AuxTabFrame,
-  AuxTabHeader,
-} from "@/components/layout/aux-panel-tab-header"
-import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import { WorkspaceUploadDialog } from "@/components/layout/workspace-upload-dialog"
 import { OpenInSubContent } from "@/components/layout/open-in-menu"
@@ -2927,75 +2915,16 @@ export function FileTreeTab() {
   )
 
   if (!folder) {
-    return (
-      <AuxTabFrame header={<AuxTabHeader tab="file_tree" />}>
-        <AuxPanelNoFolderEmpty />
-      </AuxTabFrame>
-    )
+    return <AuxPanelNoFolderEmpty />
   }
 
 
   // `folderStale` forces the skeleton over the previous folder's tree while the
   // deferred render catches up to the switch (its nodes are still loaded, so the
   // `nodes.length === 0` guard alone wouldn't — see the declaration above).
-  const treePending = folderStale || (loading && nodes.length === 0)
-  // The root's "new" and "reload" rows, lifted into the desktop island's
-  // header (the root's menu keeps them too). Creating waits for the tree: the
-  // name dialog lives with it.
-  const header = (
-    <AuxTabHeader
-      tab="file_tree"
-      actions={
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={GIT_TOOLBAR_ICON_BUTTON_CLASS}
-            disabled={treePending || error != null}
-            title={t("newFile")}
-            aria-label={t("newFile")}
-            onClick={() => handleRequestCreate("", "file")}
-          >
-            <FilePlus className="size-3.5" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={GIT_TOOLBAR_ICON_BUTTON_CLASS}
-            disabled={treePending || error != null}
-            title={t("newDirectory")}
-            aria-label={t("newDirectory")}
-            onClick={() => handleRequestCreate("", "dir")}
-          >
-            <FolderPlus className="size-3.5" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={GIT_TOOLBAR_ICON_BUTTON_CLASS}
-            disabled={folderStale}
-            title={t("reloadFromDisk")}
-            aria-label={t("reloadFromDisk")}
-            onClick={() => {
-              void fetchTree()
-            }}
-          >
-            <RefreshCw
-              className={cn("size-3.5", loading && "animate-spin")}
-              aria-hidden
-            />
-          </Button>
-        </>
-      }
-    />
-  )
-
-  if (treePending) {
+  if (folderStale || (loading && nodes.length === 0)) {
     return (
-      <AuxTabFrame header={header}>
+      <>
         {repoSwitcher}
         <div className="p-3 space-y-2">
           <Skeleton className="h-4 w-3/4" />
@@ -3004,13 +2933,13 @@ export function FileTreeTab() {
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="h-4 w-3/4 ml-4" />
         </div>
-      </AuxTabFrame>
+      </>
     )
   }
 
   if (error) {
     return (
-      <AuxTabFrame header={header}>
+      <>
         {repoSwitcher}
         <div className="p-3 text-xs text-destructive">
           <p>{error}</p>
@@ -3025,13 +2954,12 @@ export function FileTreeTab() {
             {t("retry")}
           </Button>
         </div>
-      </AuxTabFrame>
+      </>
     )
   }
 
   return (
     <div className="flex flex-col h-full">
-      {header}
       {repoSwitcher}
       {workspaceState.degraded && (
         <WorkspaceDegradedBanner onRetry={workspaceState.restart} />

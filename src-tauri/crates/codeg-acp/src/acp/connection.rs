@@ -9446,7 +9446,11 @@ fn build_client_capabilities(
     // only a first step that allows no typed answer, and `ask_user` allows one
     // on every step, so without the bit each questionnaire is dismissed unseen
     // and the turn ends on the tool's "waiting for the local user" result
-    // (#1110). Questionnaires are its only form.
+    // (#1110). Questionnaires are its only form. Antigravity CLI (`agy acp`)
+    // gates its native `ask_question` elicitation on `elicitation.form`;
+    // without it, it falls back to printing plain-text `[1] ...` lines and
+    // ending the turn. Legacy standalone `antigravity-acp` ignores the unknown
+    // capability and continues its `interaction_*` `request_permission` path.
     if matches!(
         agent_type,
         AgentType::Codex
@@ -9454,7 +9458,8 @@ fn build_client_capabilities(
             | AgentType::Qoder
             | AgentType::OpenCode
             | AgentType::MiniMaxCode
-    ) {
+    ) || crate::acp::agent_family::builtin_family(agent_type) == AgentType::Antigravity
+    {
         client_capabilities = client_capabilities
             .elicitation(ElicitationCapabilities::new().form(ElicitationFormCapabilities::new()));
     }
@@ -14077,6 +14082,19 @@ async fn handle_elicitation_request(
             }
             AgentType::OpenCode => crate::acp::question::ElicitationPeer::OpenCode,
             AgentType::MiniMaxCode => crate::acp::question::ElicitationPeer::MiniMax,
+            AgentType::Antigravity => crate::acp::question::ElicitationPeer::Antigravity,
+            // Restrict `builtin_family` and `agent_info` fallback to custom
+            // agents so no other built-in agent can ever be switched into
+            // Antigravity's elicitation parsing or update suppression.
+            AgentType::Custom(_)
+                if crate::acp::agent_family::builtin_family(s.agent_type)
+                    == AgentType::Antigravity
+                    || s.agent_info
+                        .as_ref()
+                        .is_some_and(|(name, _)| name == ANTIGRAVITY_CLI_ACP_AGENT_NAME) =>
+            {
+                crate::acp::question::ElicitationPeer::Antigravity
+            }
             _ => crate::acp::question::ElicitationPeer::Other,
         };
         // Qoder announces its AskUserQuestion as a stream `tool_call` under
@@ -14275,47 +14293,95 @@ async fn handle_elicitation_request(
                         crate::acp::question::elicitation_cancel_response()
                     }
                     Some(Ok(outcome)) => {
+                        let response =
+                            crate::acp::question::build_elicitation_response(&questions, &outcome);
+                        // Keep live and history cards consistent: when
+                        // `build_elicitation_response` collapses an empty
+                        // non-declined submission into `Decline`, record
+                        // `declined: true` on the synthesized live card too.
+                        let is_declined = matches!(
+                            response.action,
+                            agent_client_protocol::schema::v1::ElicitationAction::Decline
+                        );
+                        let recorded_outcome = if is_declined && !outcome.declined {
+                            crate::acp::question::QuestionOutcome {
+                                answers: Vec::new(),
+                                declined: true,
+                            }
+                        } else {
+                            outcome
+                        };
                         // Surface the answered "提问回答" capsule in-stream — the
-                        // parity codex's `request_user_input` never emits itself: it
-                        // resolves the answer over THIS elicitation round-trip and
-                        // puts no completed tool_call on the ACP stream (so the live
-                        // message has nothing to render otherwise). Emit BEFORE
-                        // unblocking codex so the card lands ahead of its follow-up
-                        // text; codex is blocked on this reply, so nothing races the
+                        // parity codex's `request_user_input` and `agy acp`'s
+                        // `ask_question` never emit themselves: they resolve the
+                        // answer over THIS elicitation round-trip and put no
+                        // completed output on the ACP stream (so the live message
+                        // has nothing to render otherwise). Emit BEFORE unblocking
+                        // the agent so the card lands ahead of its follow-up text;
+                        // the agent is blocked on this reply, so nothing races the
                         // emit. Keyed by the elicitation's tool_call_id so this is
                         // the single card for the ask and the reloaded history card
-                        // (`codex.rs`, same id) replaces rather than duplicates it.
-                        // Not for an agent that streams the ask itself (Qoder; see
-                        // `synthesizes_answer_card`).
+                        // (same id) replaces rather than duplicates it. Not for an
+                        // agent that streams the ask result itself (Qoder,
+                        // OpenCode; see `synthesizes_answer_card`).
                         if let Some(tool_call_id) = card_id.filter(|_| synthesizes_answer_card) {
-                            emit_with_state(
-                                &card_state,
-                                &card_emitter,
-                                AcpEvent::ToolCall {
+                            let raw_input = Some(
+                                crate::acp::question::grok_result_card_input(&questions.specs)
+                                    .to_string(),
+                            );
+                            let raw_output = Some(
+                                crate::acp::question::grok_result_card_output(&recorded_outcome)
+                                    .to_string(),
+                            );
+                            let (title, emit_as_update) =
+                                if peer == crate::acp::question::ElicitationPeer::Antigravity {
+                                    let mut s = card_state.write().await;
+                                    // Record before emitting/replying so trailing
+                                    // `tool_call_update` frames from `agy acp`
+                                    // cannot regress or overwrite this card.
+                                    s.antigravity_answered_elicitations
+                                        .insert(tool_call_id.clone());
+                                    // `agy acp` opens the call with `tool_call` (and may follow
+                                    // with `tool_call_update(pending)` before eliciting). Settling
+                                    // an already-opened call via `ToolCallUpdate` keeps completion
+                                    // in the frontend's `pendingToolCallUpdates` FIFO queue behind
+                                    // any buffered `pending` update, with zero frontend changes.
+                                    (
+                                        "ask_question",
+                                        s.active_tool_calls.contains_key(&tool_call_id),
+                                    )
+                                } else {
+                                    ("request_user_input", false)
+                                };
+                            let event = if emit_as_update {
+                                AcpEvent::ToolCallUpdate {
                                     tool_call_id,
-                                    title: "request_user_input".to_string(),
-                                    kind: "other".to_string(),
-                                    status: "completed".to_string(),
+                                    title: Some(title.to_string()),
+                                    status: Some("completed".to_string()),
                                     content: None,
-                                    raw_input: Some(
-                                        crate::acp::question::grok_result_card_input(
-                                            &questions.specs,
-                                        )
-                                        .to_string(),
-                                    ),
-                                    raw_output: Some(
-                                        crate::acp::question::grok_result_card_output(&outcome)
-                                            .to_string(),
-                                    ),
+                                    raw_input,
+                                    raw_output,
+                                    raw_output_append: None,
                                     locations: None,
                                     meta: None,
                                     images: None,
-                                },
-                            )
-                            .await;
+                                }
+                            } else {
+                                AcpEvent::ToolCall {
+                                    tool_call_id,
+                                    title: title.to_string(),
+                                    kind: "other".to_string(),
+                                    status: "completed".to_string(),
+                                    content: None,
+                                    raw_input,
+                                    raw_output,
+                                    locations: None,
+                                    meta: None,
+                                    images: None,
+                                }
+                            };
+                            emit_with_state(&card_state, &card_emitter, event).await;
                         }
-                        let response =
-                            crate::acp::question::build_elicitation_response(&questions, &outcome);
                         // What the user actually picked, for the completion Qoder
                         // streams for this call to show (it flattens the answers).
                         // Recorded BEFORE the reply unblocks Qoder, so it is in
@@ -18135,10 +18201,23 @@ impl TurnOutputProbe {
         }
     }
 
-    /// Whether one of the turn's last reply chunks said exactly `account`.
-    fn streamed_whole(&self, account: &str) -> bool {
-        let account = account.trim();
-        !account.is_empty() && self.antigravity_chunks.iter().any(|chunk| chunk == account)
+    /// The one of the turn's last reply chunks that told `failure`, whole.
+    ///
+    /// The retired standalone server worded its account as `failure.text`.
+    /// `agy acp` sends `\n⚠ <words>\n`, the words being what it stored
+    /// (`failure.told`): usually the raw executor error.
+    fn told(&self, failure: &crate::parsers::antigravity::TurnFailure) -> Option<&str> {
+        let says = |words: &str, chunk: &str| !words.trim().is_empty() && chunk == words.trim();
+        self.antigravity_chunks
+            .iter()
+            .rev()
+            .map(String::as_str)
+            .find(|chunk| {
+                says(&failure.text, chunk)
+                    || chunk
+                        .strip_prefix('⚠')
+                        .is_some_and(|words| says(&failure.told, words.trim_start()))
+            })
     }
 
     fn note_dropped(&mut self, error: &impl std::fmt::Display) {
@@ -19731,7 +19810,7 @@ async fn run_conversation_loop(
                                              ({attempt}/{max})",
                                             round.failure.transient
                                         );
-                                        let retrying = |echoed_in_reply| AcpEvent::TurnRetrying {
+                                        let retrying = |echo: Option<&str>| AcpEvent::TurnRetrying {
                                             message: round.failure.text.clone(),
                                             error_status: round
                                                 .failure
@@ -19741,7 +19820,10 @@ async fn run_conversation_loop(
                                             attempt: u32::try_from(attempt).ok(),
                                             max_retries: u32::try_from(max).ok(),
                                             retry_delay_ms: Some(delay_ms),
-                                            echoed_in_reply,
+                                            echoed_in_reply: echo.is_some(),
+                                            echoed_text: echo
+                                                .filter(|echo| *echo != round.failure.text)
+                                                .map(str::to_string),
                                         };
                                         // The chunk that told it is no reply
                                         // once the continue goes out: the
@@ -19751,9 +19833,9 @@ async fn run_conversation_loop(
                                         // the turn on a failure whose record
                                         // cuts it (just once).
                                         let cut = probe
-                                            .streamed_whole(&round.failure.text)
-                                            .then(|| retrying(true));
-                                        emit_with_state(state, emitter, retrying(false)).await;
+                                            .told(&round.failure)
+                                            .map(|echo| retrying(Some(echo)));
+                                        emit_with_state(state, emitter, retrying(None)).await;
                                         prompt_response = agy_retry.wait(
                                             rounds,
                                             round,
@@ -22242,6 +22324,7 @@ fn opencode_retry_event(
         max_retries: None,
         retry_delay_ms,
         echoed_in_reply: false,
+        echoed_text: None,
     })
 }
 
@@ -22319,6 +22402,7 @@ fn kimi_retry_event(agent_type: AgentType, notice: &SessionNotice) -> Option<Acp
         max_retries: None,
         retry_delay_ms,
         echoed_in_reply: false,
+        echoed_text: None,
     })
 }
 
@@ -24395,6 +24479,7 @@ fn parse_session_failure_record(value: &serde_json::Value) -> Option<SessionFail
         resolved: false,
         // codeg's own mark: an adapter's record never carries it.
         echoed_in_reply: false,
+        echoed_text: None,
     };
     reclassify_codex_spend_limit(&mut record);
     Some(record)
@@ -24454,8 +24539,8 @@ fn reclassify_codex_spend_limit(record: &mut SessionFailureRecord) {
 /// ends the turn `end_turn`, so live it read as the model's reply — a reply
 /// with no model and no usage, which a reload then drew as a failure. The
 /// trajectory holds the typed account (`parsers::antigravity::
-/// newest_round_failure`, on disk before the response is sent), worded as the
-/// chunk was. As a terminal record it closes the turn with the failure line
+/// newest_round_failure`, on disk before the response is sent), worded for the
+/// user. As a terminal record it closes the turn with the failure line
 /// (taking the place of the chunk that told it — `echoed_in_reply`), and is
 /// told once as the turn's failure. A transient one is first ridden out
 /// ([`AntigravityRetry`]).
@@ -24467,6 +24552,7 @@ fn antigravity_turn_failure(
     let crate::parsers::antigravity::RoundFailure {
         position, failure, ..
     } = round;
+    let echo = probe.told(&failure);
     SessionFailureRecord {
         // Unique per step of the session: records are kept per connection as
         // revision watermarks, and a fork moves the connection to another
@@ -24475,7 +24561,10 @@ fn antigravity_turn_failure(
         revision: 1,
         category: failure.category.to_string(),
         severity: "error".to_string(),
-        echoed_in_reply: probe.streamed_whole(&failure.text),
+        echoed_in_reply: echo.is_some(),
+        echoed_text: echo
+            .filter(|echo| *echo != failure.text)
+            .map(str::to_string),
         title: failure.text,
         details: None,
         actions: Vec::new(),
@@ -25907,6 +25996,39 @@ async fn take_antigravity_answered_close(
     }
     let mut s = state.write().await;
     s.antigravity_interactions && s.antigravity_answered_interactions.remove(tool_call_id)
+}
+
+/// Drop trailing `tool_call_update` frames emitted by `agy acp` after an
+/// `ask_question` elicitation has already been answered and recorded as a
+/// synthesized live card. Non-terminal updates (`Pending | InProgress | None`)
+/// keep the id registered; terminal updates (`Completed | Failed`) remove it.
+async fn suppress_antigravity_answered_elicitation_update(
+    state: &Arc<RwLock<SessionState>>,
+    tool_call_id: &str,
+    status: Option<&agent_client_protocol::schema::v1::ToolCallStatus>,
+) -> bool {
+    if !state
+        .read()
+        .await
+        .antigravity_answered_elicitations
+        .contains(tool_call_id)
+    {
+        return false;
+    }
+    if matches!(
+        status,
+        Some(
+            agent_client_protocol::schema::v1::ToolCallStatus::Completed
+                | agent_client_protocol::schema::v1::ToolCallStatus::Failed
+        )
+    ) {
+        state
+            .write()
+            .await
+            .antigravity_answered_elicitations
+            .remove(tool_call_id);
+    }
+    true
 }
 
 /// Record the answered card for one Antigravity question under the
@@ -27937,7 +28059,7 @@ mod kiro_ext_tests {
         // …and it is really in there: the managed copy never updates itself.
         assert!(
             env.iter()
-                .any(|(k, v)| k == "AGY_CLI_DISABLE_AUTO_UPDATE" && v == "1"),
+                .any(|(k, v)| k == "AGY_CLI_DISABLE_AUTO_UPDATE" && v == "true"),
             "the managed copy must not self-update, got {env:?}"
         );
     }
@@ -31522,6 +31644,7 @@ async fn emit_conversation_update(
                                 max_retries: max,
                                 retry_delay_ms: delay_ms,
                                 echoed_in_reply: false,
+                                echoed_text: None,
                             },
                         )
                         .await;
@@ -31613,6 +31736,21 @@ async fn emit_conversation_update(
         }
         SessionUpdate::ToolCall(mut tc) => {
             let tool_call_id = tc.tool_call_id.to_string();
+            // A fresh wire `ToolCall` reopens this id within the same turn (e.g.
+            // if `agy acp` omitted its terminal update for a prior elicitation).
+            // Synthesized `AcpEvent::ToolCall` cards bypass this arm.
+            if state
+                .read()
+                .await
+                .antigravity_answered_elicitations
+                .contains(&tool_call_id)
+            {
+                state
+                    .write()
+                    .await
+                    .antigravity_answered_elicitations
+                    .remove(&tool_call_id);
+            }
             // The AIR contract sends each `_meta` key once: open the call's
             // record, and read the moved keys under their legacy names from here
             // on (see `crate::acp::air_contract`).
@@ -32111,6 +32249,18 @@ async fn emit_conversation_update(
             // would overwrite the answered card the bridge recorded (see
             // `take_antigravity_answered_close`).
             if take_antigravity_answered_close(state, &tool_call_id).await {
+                return;
+            }
+            // Trailing `in_progress` / `completed` frames after an answered
+            // `agy acp` `ask_question` elicitation would regress status or
+            // overwrite the synthesized card's trimmed input/output.
+            if suppress_antigravity_answered_elicitation_update(
+                state,
+                &tool_call_id,
+                tcu.fields.status.as_ref(),
+            )
+            .await
+            {
                 return;
             }
             // A fork's copy of its own launch result: dropped before the `_meta`
@@ -33037,6 +33187,7 @@ async fn emit_conversation_update(
                         max_retries: None,
                         retry_delay_ms: None,
                         echoed_in_reply: false,
+                        echoed_text: None,
                     },
                 )
                 .await;
@@ -38235,6 +38386,113 @@ mod tests {
             "custom cursor-agent acp must advertise parameterizedModelPicker"
         );
         hydrate(&[]);
+    }
+
+    fn custom_binary_agent_def(registry_id: &str, name: &str, cmd_name: &str) -> crate::acp::custom_registry::CustomAgentDef {
+        use std::collections::BTreeMap;
+        use crate::acp::custom_registry::{
+            BinaryPlatformSpec, CustomAgentDef, CustomAgentSpec, CustomDistributionKind,
+        };
+        let mut binary = BTreeMap::new();
+        for platform in [
+            "darwin-aarch64",
+            "darwin-x86_64",
+            "linux-aarch64",
+            "linux-x86_64",
+            "windows-aarch64",
+            "windows-x86_64",
+        ] {
+            binary.insert(
+                platform.to_string(),
+                BinaryPlatformSpec {
+                    archive: format!("https://example.invalid/{registry_id}/{platform}.tar.gz"),
+                    cmd: if platform.starts_with("windows") {
+                        format!("./{cmd_name}.exe")
+                    } else {
+                        format!("./{cmd_name}")
+                    },
+                    args: vec!["acp".into()],
+                    ..Default::default()
+                },
+            );
+        }
+        CustomAgentDef {
+            registry_id: registry_id.into(),
+            name: name.into(),
+            description: String::new(),
+            version: "1.0.0".into(),
+            distribution_kind: CustomDistributionKind::Binary,
+            spec: CustomAgentSpec {
+                binary,
+                ..Default::default()
+            },
+            icon_url: None,
+            skills_shared_store: false,
+            skills_dir: None,
+            source: Default::default(),
+            version_probe: None,
+            supports_mcp: true,
+        }
+    }
+
+    #[test]
+    fn client_capabilities_advertise_elicitation_form_for_antigravity_family_only() {
+        use crate::acp::custom_registry::{hydrate, hydrate_test_guard};
+
+        let builtin = serde_json::to_value(build_client_capabilities(
+            AgentType::Antigravity,
+            HostToolsPolicy::Default,
+        ))
+        .unwrap();
+        assert_eq!(
+            builtin["elicitation"],
+            serde_json::json!({"form": {}}),
+            "built-in Antigravity must advertise elicitation.form without url"
+        );
+
+        let _guard = hydrate_test_guard();
+        struct ResetRegistry;
+        impl Drop for ResetRegistry {
+            fn drop(&mut self) {
+                hydrate(&[]);
+            }
+        }
+        let _reset = ResetRegistry;
+        assert!(hydrate(&[
+            custom_binary_agent_def("test-custom-agy", "Custom AGY", "agy"),
+            custom_binary_agent_def("test-custom-antigravity", "Custom Antigravity", "antigravity"),
+            custom_binary_agent_def(
+                "test-custom-agy-acp-server",
+                "Retired AGY ACP Server",
+                "agy_acp_server",
+            ),
+            custom_binary_agent_def("test-custom-unknown-ask", "Unknown Agent", "mystery-acp"),
+        ])
+        .is_empty());
+
+        for id in ["test-custom-agy", "test-custom-antigravity"] {
+            let caps = serde_json::to_value(build_client_capabilities(
+                AgentType::Custom(id),
+                HostToolsPolicy::Default,
+            ))
+            .unwrap();
+            assert_eq!(
+                caps["elicitation"],
+                serde_json::json!({"form": {}}),
+                "{id} must advertise elicitation.form without url"
+            );
+        }
+        for id in ["test-custom-agy-acp-server", "test-custom-unknown-ask"] {
+            let caps = serde_json::to_value(build_client_capabilities(
+                AgentType::Custom(id),
+                HostToolsPolicy::Default,
+            ))
+            .unwrap();
+            assert!(
+                caps.get("elicitation").is_none(),
+                "{id} must NOT advertise elicitation: {caps}"
+            );
+        }
     }
 
     #[test]
@@ -44707,21 +44965,45 @@ mod tests {
         use agent_client_protocol::schema::v1::ContentChunk;
         let chunk = |text: &str| SessionUpdate::AgentMessageChunk(ContentChunk::new(text.into()));
 
+        let failure = |text: &str, told: &str| crate::parsers::antigravity::TurnFailure {
+            text: text.into(),
+            told: told.into(),
+            category: "access",
+            transient: None,
+        };
+        let refused = failure("Not eligible.", "Error 403, Message: Not eligible.");
+
         let mut probe = TurnOutputProbe::new(0);
         probe.note_update(AgentType::ClaudeCode, &chunk("Not eligible."));
-        assert!(!probe.streamed_whole("Not eligible."));
+        assert_eq!(probe.told(&refused), None);
 
         probe.note_update(AgentType::Antigravity, &chunk("Let me look. Not eligible."));
-        assert!(!probe.streamed_whole("Not eligible."));
+        assert_eq!(probe.told(&refused), None);
         probe.note_update(AgentType::Antigravity, &chunk("Not eligible."));
         probe.note_update(AgentType::Antigravity, &chunk("\n\nSources: x"));
-        assert!(probe.streamed_whole(" Not eligible. "));
-        assert!(!probe.streamed_whole(""));
+        assert_eq!(probe.told(&refused), Some("Not eligible."));
+        assert_eq!(probe.told(&failure("", "")), None);
 
         for _ in 0..ANTIGRAVITY_CHUNKS_KEPT {
             probe.note_update(AgentType::Antigravity, &chunk("more"));
         }
-        assert!(!probe.streamed_whole("Not eligible."), "only the tail is kept");
+        assert_eq!(probe.told(&refused), None, "only the tail is kept");
+
+        // `agy acp`: the stored words behind a mark. The same words without
+        // it are the model's.
+        probe.note_update(
+            AgentType::Antigravity,
+            &chunk("Error 403, Message: Not eligible."),
+        );
+        assert_eq!(probe.told(&refused), None);
+        probe.note_update(
+            AgentType::Antigravity,
+            &chunk("\n⚠ Error 403, Message: Not eligible.\n"),
+        );
+        assert_eq!(
+            probe.told(&refused),
+            Some("⚠ Error 403, Message: Not eligible.")
+        );
     }
 
     /// The classifier's whole purpose is to separate "we went blind" from
@@ -47991,6 +48273,59 @@ mod tests {
         assert_eq!(
             heal_retired_model_picks(AgentType::Codex, &[gateway], &preferred),
             preferred
+        );
+    }
+
+    /// The model selector claude-agent-acp 0.119.1 (Claude Code 2.1.355)
+    /// answers with through an `ANTHROPIC_BASE_URL` gateway, verbatim (measured
+    /// live). Opus 5.6 and Sonnet 5.6 are the `opus` and `sonnet` models. A
+    /// session that ran Opus 5.5 lists it as one more row when it is resumed.
+    #[test]
+    fn a_gateway_on_claude_code_2_1_355_moves_saved_5_5_picks_to_5_6() {
+        let mut rows = vec![
+            serde_json::json!({"value": "opus", "name": "Opus 5.6", "description": "Opus 5.6 · For complex work and everyday tasks · $4/$20 per Mtok"}),
+            serde_json::json!({"value": "fable", "name": "Fable 5.2", "description": "Fable 5.2 · For your toughest challenges · $8/$40 per Mtok"}),
+            serde_json::json!({"value": "sonnet", "name": "Sonnet 5.6", "description": "Sonnet 5.6 · Most efficient for simpler tasks · $2/$10 per Mtok"}),
+            serde_json::json!({"value": "haiku", "name": "Haiku 5.5", "description": "Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)"}),
+        ];
+        let selector = |rows: &[serde_json::Value], current: &str| -> SessionConfigOption {
+            serde_json::from_value(serde_json::json!({
+                "id": "model",
+                "name": "Model",
+                "description": "AI model to use",
+                "category": "model",
+                "type": "select",
+                "currentValue": current,
+                "options": rows,
+            }))
+            .expect("parses")
+        };
+        let new_session = selector(&rows, "opus");
+        for (saved, row) in [
+            ("claude-opus-5-5", "opus"),
+            ("claude-opus-5-5[1m]", "opus"),
+            ("claude-sonnet-5-5", "sonnet"),
+            ("claude-opus-5-6", "opus"),
+            ("claude-sonnet-5-6", "sonnet"),
+            ("claude-haiku-5-5", "haiku"),
+        ] {
+            assert_eq!(
+                heal_retired_model_pick(&new_session, saved).as_deref(),
+                Some(row),
+                "{saved}"
+            );
+        }
+
+        // The resumed session still offers Opus 5.5, so a pick of it stays; the
+        // row's "select Opus for Opus 5.6" does not draw a 5.6 pick onto it.
+        rows.push(serde_json::json!({"value": "claude-opus-5-5", "name": "Opus 5.5", "description": "Newer version available · select Opus for Opus 5.6"}));
+        let resumed = selector(&rows, "claude-opus-5-5");
+        for listed in ["claude-opus-5-5", "opus"] {
+            assert_eq!(heal_retired_model_pick(&resumed, listed), None, "{listed}");
+        }
+        assert_eq!(
+            heal_retired_model_pick(&resumed, "claude-opus-5-6").as_deref(),
+            Some("opus")
         );
     }
 
@@ -61079,12 +61414,19 @@ mod tests {
 
     /// A session id as `agy acp` names one: the trajectory's file name.
     const AGY_RETRY_SESSION: &str = "5d0c1e2a-7b4f-4c55-9e3a-a9f1c0de7e57";
-    /// What agy 1.5.25 told the user for the 404 of 2026-12-07.
+    /// The failure line for the 404 of 2026-12-07, and what `agy acp` tells in
+    /// its reply chunk: the stored error, raw, behind a mark.
     const AGY_NOT_FOUND_TEXT: &str =
         "Agent execution error: NOT_FOUND (code 404): Requested entity was not found.";
+    const AGY_NOT_FOUND_CHUNK: &str =
+        "\n⚠ NOT_FOUND (code 404): Requested entity was not found.\n";
     const AGY_REFUSED_TEXT: &str = "Your current account is not eligible for Gemini Code Assist \
                                     for individuals because it is not currently available in \
                                     your location.";
+    const AGY_REFUSED_CHUNK: &str = "\n⚠ agent executor error: Error 403, Message: Your current \
+                                     account is not eligible for Gemini Code Assist for \
+                                     individuals because it is not currently available in your \
+                                     location., Status: PERMISSION_DENIED\n";
 
     /// How the scripted `agy acp` answers one prompt.
     #[derive(Debug, Clone, Copy)]
@@ -61172,8 +61514,8 @@ mod tests {
                                 .unwrap_or(AgyAnswer::Reply("ok"));
                             let (end, told) = match answer {
                                 AgyAnswer::Reply(text) => (TestRoundEnd::Reply(text), text),
-                                AgyAnswer::NotFound => (TestRoundEnd::NotFound, AGY_NOT_FOUND_TEXT),
-                                AgyAnswer::Refused => (TestRoundEnd::Refused, AGY_REFUSED_TEXT),
+                                AgyAnswer::NotFound => (TestRoundEnd::NotFound, AGY_NOT_FOUND_CHUNK),
+                                AgyAnswer::Refused => (TestRoundEnd::Refused, AGY_REFUSED_CHUNK),
                             };
                             append_test_round(
                                 &trajectories,
@@ -61490,7 +61832,7 @@ mod tests {
             !answer
                 .as_deref()
                 .unwrap_or_default()
-                .contains(AGY_NOT_FOUND_TEXT),
+                .contains("NOT_FOUND"),
             "{answer:?}"
         );
         let prompts = agy.prompts();
@@ -61512,6 +61854,12 @@ mod tests {
         assert_eq!(failures.len(), 1, "{failures:?}");
         assert_eq!(failures[0].category, "access");
         assert_eq!(failures[0].title, AGY_REFUSED_TEXT);
+        assert!(failures[0].echoed_in_reply);
+        assert_eq!(
+            failures[0].echoed_text.as_deref(),
+            Some(AGY_REFUSED_CHUNK.trim())
+        );
+        assert_eq!(agy.state.read().await.last_assistant_text, None);
         assert_eq!(
             turn_completes(&agy.seen),
             vec![(end, "end_turn".to_string())]
@@ -61629,6 +61977,7 @@ mod tests {
             position: 3,
             failure: TurnFailure {
                 text: AGY_NOT_FOUND_TEXT.into(),
+                told: String::new(),
                 category: "unknown",
                 transient,
             },
@@ -64218,6 +64567,894 @@ mod tests {
             )),
             "{events:?}"
         );
+    }
+
+    struct FixedOutcomeAnswer(crate::acp::question::QuestionOutcome);
+
+    #[async_trait::async_trait]
+    impl crate::acp::question::SessionQuestionAccess for FixedOutcomeAnswer {
+        async fn register_question(
+            &self,
+            _parent_connection_id: &str,
+            _questions: Vec<crate::acp::question::QuestionSpec>,
+        ) -> Option<crate::acp::question::RegisteredQuestion> {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let _ = tx.send(self.0.clone());
+            Some(crate::acp::question::RegisteredQuestion {
+                question_id: "q-fixed".to_string(),
+                answer_rx: rx,
+            })
+        }
+
+        async fn register_yielding_question(
+            &self,
+            parent_connection_id: &str,
+            questions: Vec<crate::acp::question::QuestionSpec>,
+        ) -> Option<crate::acp::question::RegisteredQuestion> {
+            self.register_question(parent_connection_id, questions)
+                .await
+        }
+
+        async fn cancel_question(&self, _parent_connection_id: &str, _question_id: &str) {}
+
+        async fn cancel_questions_by_parent(&self, _parent_connection_id: &str) {}
+    }
+
+    async fn run_form_elicitation_on_state(
+        state: Arc<RwLock<SessionState>>,
+        form: serde_json::Value,
+        ask_enabled: bool,
+        responder_impl: Arc<dyn crate::acp::question::SessionQuestionAccess>,
+    ) -> (serde_json::Value, Vec<AcpEvent>) {
+        use agent_client_protocol::Channel;
+
+        let (client_end, agent_end) = Channel::duplex();
+        let ask_config = crate::acp::question::QuestionRuntimeConfig::new();
+        ask_config
+            .set(crate::acp::question::QuestionConfig {
+                enabled: ask_enabled,
+            })
+            .await;
+        let access: Option<(
+            Arc<dyn crate::acp::question::SessionQuestionAccess>,
+            crate::acp::question::QuestionRuntimeConfig,
+        )> = Some((responder_impl, ask_config));
+
+        let agent = tokio::spawn(Agent.builder().connect_with(
+            agent_end,
+            async move |cx: ConnectionTo<Client>| {
+                cx.send_request_to(Client, CodexElicitationRequest(form))
+                    .block_task()
+                    .await
+            },
+        ));
+        let client = tokio::spawn({
+            let state = Arc::clone(&state);
+            let perms = PendingPermissions::default();
+            Client
+                .builder()
+                .on_receive_request(
+                    async move |req: CodexElicitationRequest,
+                                responder: Responder<serde_json::Value>,
+                                cx: ConnectionTo<Agent>| {
+                        handle_elicitation_request(
+                            &cx,
+                            &access,
+                            &perms,
+                            &state,
+                            &EventEmitter::Noop,
+                            "conn-test",
+                            req,
+                            responder,
+                        )
+                        .await;
+                        Ok(())
+                    },
+                    on_receive_request!(),
+                )
+                .connect_with(client_end, async |_cx: ConnectionTo<Agent>| {
+                    std::future::pending::<Result<(), agent_client_protocol::Error>>().await
+                })
+        });
+
+        let reply = tokio::time::timeout(std::time::Duration::from_secs(5), agent)
+            .await
+            .expect("the elicitation is replied to")
+            .expect("agent task")
+            .expect("a response, not an error");
+        client.abort();
+        let events = state
+            .read()
+            .await
+            .recent_events_after(0)
+            .map(|events| events.iter().map(|e| e.payload.clone()).collect())
+            .unwrap_or_default();
+        (reply, events)
+    }
+
+    async fn run_form_elicitation_with(
+        agent_type: AgentType,
+        agent_info: Option<(String, String)>,
+        form: serde_json::Value,
+        ask_enabled: bool,
+        responder_impl: Arc<dyn crate::acp::question::SessionQuestionAccess>,
+    ) -> (serde_json::Value, Vec<AcpEvent>, Arc<RwLock<SessionState>>) {
+        let mut st = SessionState::new(
+            "conn-test".to_string(),
+            agent_type,
+            None,
+            "win".to_string(),
+            None,
+        );
+        st.agent_info = agent_info;
+        let state = Arc::new(RwLock::new(st));
+        let (reply, events) =
+            run_form_elicitation_on_state(Arc::clone(&state), form, ask_enabled, responder_impl)
+                .await;
+        (reply, events, state)
+    }
+
+    fn antigravity_ask_form(tool_call_id: &str) -> serde_json::Value {
+        serde_json::json!({
+            "mode": "form",
+            "sessionId": "ses-agy",
+            "toolCallId": tool_call_id,
+            "message": "The agent has 1 question.",
+            "requestedSchema": {
+                "type": "object",
+                "properties": {
+                    "q1": {
+                        "type": "string",
+                        "title": "  Deploy now?  ",
+                        "oneOf": [
+                            {"const": "1", "title": "(Recommended) Yes"},
+                            {"const": "2", "title": "No"}
+                        ]
+                    },
+                    "q1_other": {
+                        "type": "string",
+                        "title": "Other"
+                    }
+                }
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn antigravity_opened_ask_elicitation_settles_via_tool_call_update() {
+        let state = Arc::new(RwLock::new(SessionState::new(
+            "conn-test".to_string(),
+            AgentType::Antigravity,
+            None,
+            "win".to_string(),
+            None,
+        )));
+        let emitter = EventEmitter::Noop;
+        let mut cache = ToolCallOutputCache::default();
+        let mut cb = CodeBuddyLiveState::default();
+
+        // 1. Opening tool_call(in_progress) + pre-elicitation tool_call_update(pending)
+        for wire in [
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "tc-opened-1",
+                "name": "ask_question",
+                "title": "Run ask_question",
+                "kind": "other",
+                "status": "in_progress",
+                "rawInput": {"questions": [{"question": "  Deploy now?  "}]},
+            }),
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-opened-1",
+                "status": "pending",
+            }),
+        ] {
+            let update: SessionUpdate = serde_json::from_value(wire).unwrap();
+            emit_conversation_update(
+                &state,
+                &emitter,
+                AgentType::Antigravity,
+                update,
+                None,
+                &mut cache,
+                &mut cb,
+            )
+            .await;
+        }
+        assert_eq!(
+            state
+                .read()
+                .await
+                .active_tool_calls
+                .get("tc-opened-1")
+                .unwrap()
+                .status,
+            crate::acp::session_state::ToolCallStatus::Pending
+        );
+
+        // 2. Answering the elicitation settles the already-opened call via ToolCallUpdate
+        let (reply, events) = run_form_elicitation_on_state(
+            Arc::clone(&state),
+            antigravity_ask_form("tc-opened-1"),
+            true,
+            Arc::new(AnswersFirstOption),
+        )
+        .await;
+        assert_eq!(reply, serde_json::json!({"action": "accept", "content": {"q1": "1"}}));
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-opened-1"));
+
+        let tool_call_count = events
+            .iter()
+            .filter(|e| matches!(e, AcpEvent::ToolCall { tool_call_id, .. } if tool_call_id == "tc-opened-1"))
+            .count();
+        assert_eq!(tool_call_count, 1, "must not emit a second AcpEvent::ToolCall");
+
+        let settled = events
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                AcpEvent::ToolCallUpdate {
+                    tool_call_id,
+                    title,
+                    status,
+                    raw_input,
+                    raw_output,
+                    raw_output_append,
+                    ..
+                } if tool_call_id == "tc-opened-1" && status.as_deref() == Some("completed") => {
+                    Some((title, raw_input, raw_output, raw_output_append))
+                }
+                _ => None,
+            })
+            .expect("synthesized completed ToolCallUpdate");
+        assert_eq!(settled.0.as_deref(), Some("ask_question"));
+        assert!(settled.3.is_none(), "raw_output_append must be None");
+        let raw_input: serde_json::Value =
+            serde_json::from_str(settled.1.as_deref().unwrap()).unwrap();
+        let raw_output: serde_json::Value =
+            serde_json::from_str(settled.2.as_deref().unwrap()).unwrap();
+        assert_eq!(raw_input["questions"][0]["question"], "Deploy now?");
+        assert_eq!(raw_output["answers"][0]["question"], "Deploy now?");
+        assert_eq!(
+            raw_output["answers"][0]["selected"],
+            serde_json::json!(["(Recommended) Yes"])
+        );
+        assert_eq!(raw_output["declined"], false);
+
+        {
+            let s = state.read().await;
+            let tc = s.active_tool_calls.get("tc-opened-1").unwrap();
+            assert_eq!(tc.status, crate::acp::session_state::ToolCallStatus::Completed);
+            assert_eq!(tc.kind, crate::acp::session_state::ToolKind::Other);
+            assert_eq!(tc.label, "ask_question");
+            assert_eq!(tc.input.as_ref().unwrap()["questions"][0]["question"], "Deploy now?");
+            match &tc.output {
+                Some(crate::acp::session_state::ToolCallOutput::Json { value }) => {
+                    assert_eq!(value, &raw_output);
+                }
+                other => panic!("expected Json tool call output, got {other:?}"),
+            }
+        }
+
+        // 3. Trailing agy updates are still suppressed and must not overwrite result
+        for wire in [
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-opened-1",
+                "status": "in_progress",
+            }),
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-opened-1",
+                "status": "completed",
+                "rawOutput": "clobber",
+            }),
+        ] {
+            let update: SessionUpdate = serde_json::from_value(wire).unwrap();
+            emit_conversation_update(
+                &state,
+                &emitter,
+                AgentType::Antigravity,
+                update,
+                None,
+                &mut cache,
+                &mut cb,
+            )
+            .await;
+        }
+        let s = state.read().await;
+        let tc = s.active_tool_calls.get("tc-opened-1").unwrap();
+        assert_eq!(tc.status, crate::acp::session_state::ToolCallStatus::Completed);
+        assert_eq!(tc.label, "ask_question");
+        match &tc.output {
+            Some(crate::acp::session_state::ToolCallOutput::Json { value }) => {
+                assert_eq!(value, &raw_output);
+            }
+            other => panic!("expected Json tool call output, got {other:?}"),
+        }
+        assert!(!s.antigravity_answered_elicitations.contains("tc-opened-1"));
+    }
+
+    #[tokio::test]
+    async fn antigravity_elicitation_routing_and_builtin_isolation() {
+        // Built-in Antigravity
+        let (reply, events, state) = run_form_elicitation_with(
+            AgentType::Antigravity,
+            None,
+            antigravity_ask_form("tc-agy-1"),
+            true,
+            Arc::new(AnswersFirstOption),
+        )
+        .await;
+        assert_eq!(reply, serde_json::json!({"action": "accept", "content": {"q1": "1"}}));
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-agy-1"));
+        let card = events
+            .iter()
+            .find_map(|e| match e {
+                AcpEvent::ToolCall {
+                    tool_call_id,
+                    title,
+                    status,
+                    raw_input,
+                    raw_output,
+                    ..
+                } if tool_call_id == "tc-agy-1" => Some((title, status, raw_input, raw_output)),
+                _ => None,
+            })
+            .expect("synthesized ask_question card");
+        assert_eq!(card.0, "ask_question");
+        assert_eq!(card.1, "completed");
+        let raw_input: serde_json::Value =
+            serde_json::from_str(card.2.as_deref().unwrap()).unwrap();
+        let raw_output: serde_json::Value =
+            serde_json::from_str(card.3.as_deref().unwrap()).unwrap();
+        assert_eq!(raw_input["questions"][0]["question"], "Deploy now?");
+        assert_eq!(raw_output["answers"][0]["question"], "Deploy now?");
+        assert_eq!(
+            raw_output["answers"][0]["selected"],
+            serde_json::json!(["(Recommended) Yes"])
+        );
+        assert_eq!(raw_output["declined"], false);
+
+        // Custom wrapper reporting `agent_info.name == "Antigravity ACP Server"`
+        let (reply_wrap, events_wrap, state_wrap) = run_form_elicitation_with(
+            AgentType::Custom("test-agy-wrapper"),
+            Some((ANTIGRAVITY_CLI_ACP_AGENT_NAME.to_string(), "1.6.1".to_string())),
+            antigravity_ask_form("tc-wrap-1"),
+            true,
+            Arc::new(AnswersFirstOption),
+        )
+        .await;
+        assert_eq!(
+            reply_wrap,
+            serde_json::json!({"action": "accept", "content": {"q1": "1"}})
+        );
+        assert!(state_wrap
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-wrap-1"));
+        assert!(events_wrap.iter().any(|e| matches!(
+            e,
+            AcpEvent::ToolCall { tool_call_id, title, .. }
+                if tool_call_id == "tc-wrap-1" && title == "ask_question"
+        )));
+
+        // Built-in isolation: a different built-in agent spoofing
+        // `agent_info.name == "Antigravity ACP Server"` must NOT route to
+        // ElicitationPeer::Antigravity.
+        let (reply_spoof, events_spoof, state_spoof) = run_form_elicitation_with(
+            AgentType::DeepSeek,
+            Some((ANTIGRAVITY_CLI_ACP_AGENT_NAME.to_string(), "1.6.1".to_string())),
+            antigravity_ask_form("tc-spoof-1"),
+            true,
+            Arc::new(AnswersFirstOption),
+        )
+        .await;
+        assert_eq!(
+            reply_spoof["action"], "accept",
+            "spoofed built-in still answers generically: {reply_spoof}"
+        );
+        assert!(
+            state_spoof
+                .read()
+                .await
+                .antigravity_answered_elicitations
+                .is_empty(),
+            "spoofed built-in must not insert into antigravity_answered_elicitations"
+        );
+        assert!(
+            events_spoof.iter().any(|e| matches!(
+                e,
+                AcpEvent::ToolCall { tool_call_id, title, .. }
+                    if tool_call_id == "tc-spoof-1" && title == "request_user_input"
+            )),
+            "spoofed built-in must keep generic title: {events_spoof:?}"
+        );
+    }
+
+    #[test]
+    fn antigravity_elicitation_routes_custom_agy_via_builtin_family() {
+        use crate::acp::custom_registry::{hydrate, hydrate_test_guard};
+
+        struct ResetRegistry;
+        impl Drop for ResetRegistry {
+            fn drop(&mut self) {
+                hydrate(&[]);
+            }
+        }
+
+        // Custom `agy` binary via builtin_family (even without agent_info).
+        // Sync test so `hydrate_test_guard()` is not held across `.await`.
+        let _guard = hydrate_test_guard();
+        let _reset = ResetRegistry;
+        assert!(hydrate(&[custom_binary_agent_def(
+            "test-custom-agy-elicit",
+            "Custom AGY Elicit",
+            "agy",
+        )])
+        .is_empty());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let (reply_custom, events_custom, state_custom) = rt.block_on(run_form_elicitation_with(
+            AgentType::Custom("test-custom-agy-elicit"),
+            None,
+            antigravity_ask_form("tc-cust-1"),
+            true,
+            Arc::new(AnswersFirstOption),
+        ));
+        assert_eq!(
+            reply_custom,
+            serde_json::json!({"action": "accept", "content": {"q1": "1"}})
+        );
+        assert!(rt.block_on(async {
+            state_custom
+                .read()
+                .await
+                .antigravity_answered_elicitations
+                .contains("tc-cust-1")
+        }));
+        assert!(events_custom.iter().any(|e| matches!(
+            e,
+            AcpEvent::ToolCall { tool_call_id, title, .. }
+                if tool_call_id == "tc-cust-1" && title == "ask_question"
+        )));
+    }
+
+    #[tokio::test]
+    async fn antigravity_empty_non_declined_submission_records_declined_live_card() {
+        let (reply, events, _) = run_form_elicitation_with(
+            AgentType::Antigravity,
+            None,
+            antigravity_ask_form("tc-empty-1"),
+            true,
+            Arc::new(FixedOutcomeAnswer(crate::acp::question::QuestionOutcome {
+                answers: Vec::new(),
+                declined: false,
+            })),
+        )
+        .await;
+        assert_eq!(reply, serde_json::json!({"action": "decline"}));
+        let raw_output = events
+            .iter()
+            .find_map(|e| match e {
+                AcpEvent::ToolCall {
+                    tool_call_id,
+                    raw_output,
+                    ..
+                } if tool_call_id == "tc-empty-1" => raw_output.clone(),
+                _ => None,
+            })
+            .expect("synthesized card");
+        let parsed: serde_json::Value = serde_json::from_str(&raw_output).unwrap();
+        assert_eq!(parsed, serde_json::json!({"answers": [], "declined": true}));
+    }
+
+    #[tokio::test]
+    async fn antigravity_disabled_ask_does_not_suppress_updates() {
+        let (reply, events, state) = run_form_elicitation_with(
+            AgentType::Antigravity,
+            None,
+            antigravity_ask_form("tc-disabled-1"),
+            false,
+            Arc::new(AnswersFirstOption),
+        )
+        .await;
+        assert_eq!(reply, serde_json::json!({"action": "decline"}));
+        assert!(events
+            .iter()
+            .all(|e| !matches!(e, AcpEvent::ToolCall { .. })));
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .is_empty());
+    }
+
+    #[tokio::test]
+    async fn antigravity_withdrawn_elicitation_does_not_suppress_updates() {
+        use agent_client_protocol::Channel;
+
+        let (client_end, agent_end) = Channel::duplex();
+        let state = Arc::new(RwLock::new(SessionState::new(
+            "conn-test".to_string(),
+            AgentType::Antigravity,
+            None,
+            "win".to_string(),
+            None,
+        )));
+        let questions = Arc::new(UnansweredQuestions::default());
+        let ask_config = crate::acp::question::QuestionRuntimeConfig::new();
+        ask_config
+            .set(crate::acp::question::QuestionConfig { enabled: true })
+            .await;
+        let access: Option<(
+            Arc<dyn crate::acp::question::SessionQuestionAccess>,
+            crate::acp::question::QuestionRuntimeConfig,
+        )> = Some((questions.clone(), ask_config));
+        let agent = tokio::spawn(Agent.builder().connect_with(
+            agent_end,
+            async move |cx: ConnectionTo<Client>| {
+                let req = cx.send_request_to(
+                    Client,
+                    CodexElicitationRequest(antigravity_ask_form("tc-withdraw-1")),
+                );
+                req.cancel()?;
+                req.block_task().await
+            },
+        ));
+        let client = tokio::spawn({
+            let state = Arc::clone(&state);
+            let perms = PendingPermissions::default();
+            Client
+                .builder()
+                .on_receive_request(
+                    async move |req: CodexElicitationRequest,
+                                responder: Responder<serde_json::Value>,
+                                cx: ConnectionTo<Agent>| {
+                        handle_elicitation_request(
+                            &cx,
+                            &access,
+                            &perms,
+                            &state,
+                            &EventEmitter::Noop,
+                            "conn-test",
+                            req,
+                            responder,
+                        )
+                        .await;
+                        Ok(())
+                    },
+                    on_receive_request!(),
+                )
+                .connect_with(client_end, async |_cx: ConnectionTo<Agent>| {
+                    std::future::pending::<Result<(), agent_client_protocol::Error>>().await
+                })
+        });
+        let response = tokio::time::timeout(std::time::Duration::from_secs(5), agent)
+            .await
+            .expect("a withdrawn elicitation is answered without the user")
+            .expect("agent task")
+            .expect("a cancel response, not an error");
+        client.abort();
+        assert_eq!(response["action"], "cancel", "{response}");
+        assert_eq!(
+            questions.canceled.lock().unwrap().as_slice(),
+            ["q-1"],
+            "the withdrawn question card must be cancelled"
+        );
+        let events: Vec<AcpEvent> = state
+            .read()
+            .await
+            .recent_events_after(0)
+            .map(|events| events.iter().map(|e| e.payload.clone()).collect())
+            .unwrap_or_default();
+        assert!(
+            events
+                .iter()
+                .all(|e| !matches!(e, AcpEvent::ToolCall { .. })),
+            "withdrawn elicitation must not emit a synthesized card: {events:?}"
+        );
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .is_empty());
+        assert!(
+            !suppress_antigravity_answered_elicitation_update(
+                &state,
+                "tc-withdraw-1",
+                Some(&agent_client_protocol::schema::v1::ToolCallStatus::Completed),
+            )
+            .await,
+            "withdrawn elicitation must not suppress trailing tool_call_update"
+        );
+    }
+
+    #[tokio::test]
+    async fn antigravity_elicitation_update_suppression_reopen_and_turn_clear() {
+        let state = Arc::new(RwLock::new(SessionState::new(
+            "conn-agy".to_string(),
+            AgentType::Antigravity,
+            None,
+            "win".to_string(),
+            None,
+        )));
+        let emitter = EventEmitter::Noop;
+        let mut cache = ToolCallOutputCache::default();
+        let mut cb = CodeBuddyLiveState::default();
+
+        async fn send(
+            state: &Arc<RwLock<SessionState>>,
+            cache: &mut ToolCallOutputCache,
+            cb: &mut CodeBuddyLiveState,
+            wire: serde_json::Value,
+        ) {
+            let update: SessionUpdate = serde_json::from_value(wire).unwrap();
+            emit_conversation_update(
+                state,
+                &EventEmitter::Noop,
+                AgentType::Antigravity,
+                update,
+                None,
+                cache,
+                cb,
+            )
+            .await;
+        }
+
+        // 1. Opening tool_call(in_progress)
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "tc-1",
+                "name": "ask_question",
+                "title": "Run ask_question",
+                "kind": "other",
+                "status": "in_progress",
+                "rawInput": {"questions": [{"question": "  Q?  "}]},
+            }),
+        )
+        .await;
+        // 2. Pre-elicitation tool_call_update(pending) passes through
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-1",
+                "status": "pending",
+            }),
+        )
+        .await;
+        assert_eq!(
+            state
+                .read()
+                .await
+                .active_tool_calls
+                .get("tc-1")
+                .unwrap()
+                .status,
+            crate::acp::session_state::ToolCallStatus::Pending
+        );
+
+        // 3. Simulated answered elicitation: insert id + emit synthesized completed card
+        state
+            .write()
+            .await
+            .antigravity_answered_elicitations
+            .insert("tc-1".to_string());
+        emit_with_state(
+            &state,
+            &emitter,
+            AcpEvent::ToolCall {
+                tool_call_id: "tc-1".to_string(),
+                title: "ask_question".to_string(),
+                kind: "other".to_string(),
+                status: "completed".to_string(),
+                content: None,
+                raw_input: Some(r#"{"questions":[{"question":"Q?"}]}"#.to_string()),
+                raw_output: Some(r#"{"answers":[],"declined":false}"#.to_string()),
+                locations: None,
+                meta: None,
+                images: None,
+            },
+        )
+        .await;
+
+        // 4. Trailing non-terminal update is dropped, id retained
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-1",
+                "status": "in_progress",
+                "rawInput": {"questions": [{"question": "  Q?  "}]},
+            }),
+        )
+        .await;
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-1"));
+        assert_eq!(
+            state
+                .read()
+                .await
+                .active_tool_calls
+                .get("tc-1")
+                .unwrap()
+                .status,
+            crate::acp::session_state::ToolCallStatus::Completed
+        );
+
+        // 5. Trailing terminal update (even with non-null rawOutput) is dropped, id removed
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-1",
+                "status": "completed",
+                "rawOutput": "clobber",
+            }),
+        )
+        .await;
+        assert!(!state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-1"));
+        {
+            let guard = state.read().await;
+            let tc = guard.active_tool_calls.get("tc-1").unwrap();
+            assert_eq!(tc.status, crate::acp::session_state::ToolCallStatus::Completed);
+            assert_eq!(tc.label, "ask_question");
+            assert_eq!(
+                tc.input,
+                Some(serde_json::json!({"questions": [{"question": "Q?"}]}))
+            );
+            match &tc.output {
+                Some(crate::acp::session_state::ToolCallOutput::Json { value }) => {
+                    assert_eq!(
+                        value,
+                        &serde_json::json!({"answers": [], "declined": false})
+                    );
+                }
+                other => panic!("expected synthesized json output, got {other:?}"),
+            }
+        }
+
+        // 6. Variant: status `failed` drops and removes id
+        state
+            .write()
+            .await
+            .antigravity_answered_elicitations
+            .insert("tc-1".to_string());
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-1",
+                "status": "failed",
+            }),
+        )
+        .await;
+        assert!(!state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-1"));
+        assert_eq!(
+            state
+                .read()
+                .await
+                .active_tool_calls
+                .get("tc-1")
+                .unwrap()
+                .status,
+            crate::acp::session_state::ToolCallStatus::Completed
+        );
+
+        // 7. Fresh wire SessionUpdate::ToolCall reopens a suppressed id
+        state
+            .write()
+            .await
+            .antigravity_answered_elicitations
+            .insert("tc-1".to_string());
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "tc-1",
+                "name": "bash",
+                "title": "Run bash",
+                "kind": "execute",
+                "status": "in_progress",
+            }),
+        )
+        .await;
+        assert!(!state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .contains("tc-1"));
+        send(
+            &state,
+            &mut cache,
+            &mut cb,
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "tc-1",
+                "status": "failed",
+                "rawOutput": "real failure",
+            }),
+        )
+        .await;
+        assert_eq!(
+            state
+                .read()
+                .await
+                .active_tool_calls
+                .get("tc-1")
+                .unwrap()
+                .status,
+            crate::acp::session_state::ToolCallStatus::Failed
+        );
+
+        // 8. TurnComplete clears any leftover suppressed ids
+        state
+            .write()
+            .await
+            .antigravity_answered_elicitations
+            .insert("tc-leftover".to_string());
+        state.write().await.apply_event(&AcpEvent::TurnComplete {
+            origin: Default::default(),
+            session_id: "s".to_string(),
+            stop_reason: "end_turn".to_string(),
+            agent_type: AgentType::Antigravity.to_string(),
+        });
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .is_empty());
+
+        // 9. begin_agent_initiated_turn also clears leftover suppressed ids
+        state
+            .write()
+            .await
+            .antigravity_answered_elicitations
+            .insert("tc-leftover-agent-turn".to_string());
+        assert!(state.write().await.begin_agent_initiated_turn());
+        assert!(state
+            .read()
+            .await
+            .antigravity_answered_elicitations
+            .is_empty());
     }
 
     /// The opening `tool_call` qodercli 1.1.67 streams for an `AskUserQuestion`.

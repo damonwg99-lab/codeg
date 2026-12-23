@@ -26,6 +26,7 @@ import {
   WorkbenchRouteStrip,
   useHasWorkbenchRouteStrip,
 } from "@/components/workbench/workbench-content"
+import { WorkbenchTitleAsTab } from "@/components/workbench/workbench-page-title"
 import { useAuxPanelContext } from "@/contexts/aux-panel-context"
 import { useTerminalContext } from "@/contexts/terminal-context"
 import {
@@ -363,6 +364,9 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                 `KeptMountedSurface` carries this flag. */}
             <OverlayHostHiddenProvider hidden={filesMaximized}>
               <section
+                // The column its strip's maximize/restore button shows over
+                // (`ws-column-hover-reveal`, globals.css).
+                data-ws-column=""
                 className={cn(
                   "flex h-full min-h-0 flex-col overflow-hidden",
                   // Over the whole area — the same overlay for conversation
@@ -498,6 +502,7 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
                 placeholder's CSS visibility. */}
             <OverlayHostHiddenProvider hidden={conversationFillsArea}>
               <section
+                data-ws-column=""
                 className={cn(
                   "flex h-full min-h-0 flex-col overflow-hidden",
                   filesMaximized &&
@@ -555,23 +560,26 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
         // `invisible`, so nothing else paints through): the window-chrome
         // strip on it, the page one island below.
         <div className="absolute inset-0 z-40 flex flex-col bg-canvas ws-transparent-bg">
-          {/* Window-chrome strip: reserves the fixed corner overlays' h-10
-              band, hosts the active route's title on the left, and keeps the
-              empty middle as a window-drag region. Its left reserve slides
-              with the sidebar like the tab strips' do. */}
-          <div className="flex h-10 shrink-0 items-stretch">
-            <ChromeReserve width={leftCornerWidth} />
-            <WorkbenchRouteStrip />
-            <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
-          </div>
-          {/* [ai-platform] Route body, or a route + file-column split when
-              files are open on the route (see workbench-overlay-split.tsx). */}
-          <div
-            className="island-bg relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl"
-            data-island=""
-          >
-            <WorkbenchOverlaySplit />
-          </div>
+          <WorkbenchTitleAsTab>
+            {/* Window-chrome strip: reserves the fixed corner overlays' h-10
+                band, seats the active route's title on the island as a tab
+                (its × goes back to the conversations), and keeps the empty
+                middle as a window-drag region. Its left reserve slides with
+                the sidebar like the tab strips' do. */}
+            <div className="island-strip flex h-10 shrink-0 items-stretch">
+              <ChromeReserve width={leftCornerWidth} />
+              <WorkbenchRouteStrip />
+              <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
+            </div>
+            {/* [ai-platform] Route body, or a route + file-column split when
+                files are open on the route (see workbench-overlay-split.tsx). */}
+            <div
+              className="island-bg relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl"
+              data-island=""
+            >
+              <WorkbenchOverlaySplit />
+            </div>
+          </WorkbenchTitleAsTab>
         </div>
       ) : null}
     </div>

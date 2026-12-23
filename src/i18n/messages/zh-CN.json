@@ -1167,7 +1167,9 @@
       "gcpLocationLabel": "GCP 区域",
       "missingGeminiApiKey": "请填写 Gemini API Key，或改用其他认证方式 —— 否则会话无法启动。",
       "missingAgentPlatformConfig": "请填写 API Key，或同时填写项目与区域 —— 二者缺一不可，否则会话无法启动。",
-      "settingsFileHint": "Antigravity CLI 自己的配置文件（仅供参考，codeg 不会改写该文件）。",
+      "settingsFileHint": "Antigravity CLI 自己的配置文件，codeg 只写入其中的 AI 积分设置。",
+      "aiCreditsLabel": "使用 AI 积分",
+      "aiCreditsHint": "套餐额度用完后，用账号里已有的 AI 积分继续，会消耗积分。适用于 Google AI Pro、Ultra 个人套餐。终端里的 `agy` 也使用这个设置。",
       "save": "保存",
       "permissionsTitle": "权限",
       "permissionModeLabel": "权限模式",
@@ -3338,6 +3340,7 @@
     "gitChangesTab": {
       "workspace": "工作区",
       "noChanges": "暂无本地改动",
+      "noChangesHint": "工作区很干净，修改过的文件会显示在这里",
       "notAGitRepoTitle": "不是 Git 仓库",
       "notAGitRepoHint": "可从上方分支菜单初始化 Git，或打开已有的 Git 仓库。",
       "trackedChanges": "本地已跟踪改动 ({count})",
@@ -3725,11 +3728,11 @@
       "chatInput": {
         "connecting": "连接中...",
         "agentResponding": "{agent} 正在响应...",
-        "sendMessage": "键入 / 调用命令或技能 · @ 提及文件、智能体等",
+        "sendMessage": "/ 调用命令，@ 提及智能体、文件等",
         "askAnything": "有问题，尽管问"
       },
       "messageInput": {
-        "askAnything": "键入 / 调用命令或技能 · @ 提及文件、智能体等",
+        "askAnything": "/ 调用命令，@ 提及智能体、文件等",
         "removeAttachmentAria": "移除 {name}",
         "attachFiles": "附加文件",
         "attachLocalUpload": "附加本地文件",
@@ -3757,11 +3760,13 @@
         "toggleOn": "开",
         "toggleOff": "关",
         "agentSettings": "智能体设置",
+        "agentList": "智能体列表",
+        "agentLocked": "已有会话不能切换智能体",
+        "noAgentSettings": "暂无可调整的设置",
         "searchModel": "搜索模型...",
         "searchModelAria": "搜索模型",
         "modelListLabel": "模型",
         "recommendedBadge": "推荐",
-        "recommendedValue": "推荐：{value}",
         "effortRange": "推理级别：{range}",
         "searchOptions": "搜索选项...",
         "searchOptionsAria": "搜索选项",
@@ -3823,7 +3828,7 @@
         "agentAdapterNotInstalled": "{agent} 的 ACP 适配器尚未安装（与你本地的 CLI 无关）· 点击前往 Agents 设置安装"
       },
       "welcomePanel": {
-        "greeting": "今天准备<highlight>做些什么</highlight>呢？",
+        "greeting": "准备<highlight>做些什么</highlight>呢？",
         "tips": {
           "tileTabs": "右键点击会话标签选择「平铺显示」，可同屏对比多个会话",
           "pinTab": "双击会话标签可将其固定，避免被新打开的会话自动替换",
@@ -3885,8 +3890,10 @@
         }
       },
       "agentSelector": {
-        "noEnabledAgents": "暂无已启用的 Agent",
-        "openAgentsSettings": "打开 Agents 设置",
+        "noEnabledAgents": "暂无已启用的智能体",
+        "noEnabledAgentsHint": "启用一个智能体后即可开始会话",
+        "noAgent": "未启用智能体",
+        "openAgentsSettings": "打开智能体设置",
         "notInstalled": "未安装",
         "moreAgents": "更多 Agent（{count}）"
       },
@@ -8257,6 +8264,14 @@
     "title": "仓库面板",
     "pickFolder": "选择项目文件夹",
     "noRemote": "该文件夹没有可识别的代码托管远端（origin）",
+    "noRemoteTitle": "没有代码托管远端",
+    "unsupportedHostTitle": "不支持的代码托管平台",
+    "emptyOpenIssues": "没有开启中的议题",
+    "emptyOpenPrs": "没有开启中的拉取请求",
+    "emptyOpenMrs": "没有开启中的合并请求",
+    "emptyOpenIssuesHint": "新建一个议题，或在「全部」中查看已关闭的议题",
+    "emptyOpenChangesHint": "已关闭和已合并的可在「全部」中查看",
+    "showAllStates": "查看全部",
     "errors": {
       "noAccount": "还没有为 {host} 配置 {provider} 账号。请在「设置 → 版本控制」中添加后再加载该仓库。",
       "unsupportedHost": "仓库面板目前仅支持 GitHub、GitLab、Gitea 和 CNB，而 {host} 不是其中任何一种。如果它是自建的 GitHub Enterprise、GitLab、Gitea、Forgejo 或 CNB 实例，请在「设置 → 版本控制」中为它添加账号。",
