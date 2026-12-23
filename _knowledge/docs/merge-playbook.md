@@ -269,6 +269,7 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 环境坑：合并后 Windows 工作树上游文件为 CRLF，`conversation-detail-panel-layout.test.ts` 源码扫描 `\n` 首次失败；将该文件工作树行尾归一 LF 后 33/33 通过（Git 内容不变）
 - 验证（快速模式）：`pnpm build` ✅ / 桌面 `cargo check` ✅（8m43s）/ server `cargo check` ✅（4m44s）/ `cargo check -p codeg-mcp` ✅ / 定向 vitest（21 文件 476 用例）✅ / 变更 TS eslint ✅ / `scripts/post-merge-check.ps1` ✅（版本一致、`[ai-platform]` 标记 51）
 - 用户决策记录：基于重构分支接续切出；版本保持 `1.2.16`；快速验证；不推送、不合入 `release/ai-platform`
+- 合入发布：用户测试通过后快进合入 `release/ai-platform` @ `153bd725f`；版本升 `1.2.17`；tag `v1.2.17` 已推送 origin
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.58.1.md`
 
 ### 入口移除（2026-12-04，任务 91）
