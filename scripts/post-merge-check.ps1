@@ -67,6 +67,8 @@ if (problems.length) { console.error(problems.join("; ")); process.exit(1); }
     "src/contexts/platform-context.tsx",
     "src/components/platform/platform-shell-provider.tsx",
     "src/components/platform/workbench-overlay-split.tsx",
+  "src/components/platform/workbench-platform-routes.tsx",
+  "src/components/workbench/workbench-overlay.tsx",
     "src/components/layout/right-panel-folder-scope.tsx",
     "src/contexts/platform-workbench-route-context.tsx",
     "src/hooks/use-platform-composer.ts",
@@ -84,6 +86,23 @@ if (problems.length) { console.error(problems.join("; ")); process.exit(1); }
   }
 
   # 5. Fork marker count sanity check.
+  # Key fork seams live inside upstream-owned files; make sure a later merge
+  # didn't silently revert them to upstream-only implementations.
+  $requiredSeams = @(
+    @{ Path = "src/components/workbench/workbench-overlay.tsx"; Needle = "WorkbenchOverlaySplit" },
+    @{ Path = "src/components/workbench/workbench-content.tsx"; Needle = "PLATFORM_WORKBENCH_ROUTES" },
+    @{ Path = "src/app/workspace/layout.tsx"; Needle = "PlatformShellProvider" }
+  )
+  foreach ($seam in $requiredSeams) {
+    if (-not (Test-Path $seam.Path)) {
+      Fail "Missing fork seam file: $($seam.Path)"
+      continue
+    }
+    if (-not (Select-String -Path $seam.Path -SimpleMatch -Pattern $seam.Needle -Quiet)) {
+      Fail "Fork seam missing in $($seam.Path): expected $($seam.Needle)"
+    }
+  }
+
   $markers = & git grep -h '\[ai-platform\]' -- src src-tauri 2>$null
   $markerCount = @($markers).Count
   Write-Host "[ai-platform] markers: $markerCount"
