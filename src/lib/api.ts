@@ -3732,7 +3732,7 @@ export async function gitFetch(
   credentials?: GitCredentials | null,
   prune = false
 ): Promise<string> {
-  return getTransport().call("git_fetch", {
+  return getTransport().call("platform_git_fetch", {
     path,
     credentials: credentials ?? null,
     prune,
@@ -3781,7 +3781,7 @@ export async function gitPush(
   folderId?: number | null,
   branch?: string | null
 ): Promise<GitPushResult> {
-  return getTransport().call("git_push", {
+  return getTransport().call("platform_git_push", {
     path,
     remote: remote ?? null,
     branch: branch ?? null,
@@ -4214,7 +4214,7 @@ export async function gitDiffWithBranch(
   file?: string,
   baseBranch?: string
 ): Promise<string> {
-  return getTransport().call("git_diff_with_branch", {
+  return getTransport().call("platform_git_diff_with_branch", {
     path,
     branch,
     file: file ?? null,

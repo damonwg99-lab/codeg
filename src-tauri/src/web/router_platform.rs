@@ -212,6 +212,19 @@ pub fn platform_routes() -> Router {
             "/search_files_content",
             post(search_files_content),
         )
+        // ─── Platform git operations ────────────────────────────────────────
+        .route(
+            "/platform_git_fetch",
+            post(handlers::platform::git::platform_git_fetch),
+        )
+        .route(
+            "/platform_git_diff_with_branch",
+            post(handlers::platform::git::platform_git_diff_with_branch),
+        )
+        .route(
+            "/platform_git_push",
+            post(handlers::platform::git::platform_git_push),
+        )
 }
 
 use crate::web::handlers;

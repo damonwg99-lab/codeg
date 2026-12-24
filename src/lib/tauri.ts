@@ -699,7 +699,11 @@ export async function gitFetch(
   credentials?: GitCredentials | null,
   prune = false
 ): Promise<string> {
-  return invoke("git_fetch", { path, credentials: credentials ?? null, prune })
+  return invoke("platform_git_fetch", {
+    path,
+    credentials: credentials ?? null,
+    prune,
+  })
 }
 
 export async function gitPushInfo(path: string): Promise<GitPushInfo> {
@@ -942,7 +946,7 @@ export async function gitDiffWithBranch(
   file?: string,
   baseBranch?: string
 ): Promise<string> {
-  return invoke("git_diff_with_branch", {
+  return invoke("platform_git_diff_with_branch", {
     path,
     branch,
     file: file ?? null,

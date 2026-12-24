@@ -6,6 +6,11 @@
 command_group! {
     // File content search (Cluster E).
     crate::commands::file_search::search_files_content_streaming,
+    // Platform git operations (branch-board fetch/prune, branch compare,
+    // push tracking-ref repair).
+    crate::platform::project::git_ops::platform_git_fetch,
+    crate::platform::project::git_ops::platform_git_diff_with_branch,
+    crate::platform::project::git_ops::platform_git_push,
     // Projects + zentao integration + credentials (Cluster A).
     crate::commands::project::list_projects,
     crate::commands::project::get_project,

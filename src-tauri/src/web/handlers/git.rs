@@ -414,19 +414,13 @@ pub struct GitDiffWithBranchParams {
     pub path: String,
     pub branch: String,
     pub file: Option<String>,
-    pub base_branch: Option<String>,
 }
 
 pub async fn git_diff_with_branch(
     Json(params): Json<GitDiffWithBranchParams>,
 ) -> Result<Json<String>, AppCommandError> {
-    let result = folder_commands::git_diff_with_branch(
-        params.path,
-        params.branch,
-        params.file,
-        params.base_branch,
-    )
-    .await?;
+    let result =
+        folder_commands::git_diff_with_branch(params.path, params.branch, params.file).await?;
     Ok(Json(result))
 }
 
@@ -636,9 +630,6 @@ pub async fn git_pull(
 pub struct GitFetchParams {
     pub path: String,
     pub credentials: Option<GitCredentials>,
-    /// `git fetch --all --prune`: also drop remote-tracking refs whose branch
-    /// was deleted on the remote.
-    pub prune: Option<bool>,
 }
 
 pub async fn git_fetch(
@@ -651,7 +642,6 @@ pub async fn git_fetch(
         params.credentials.as_ref(),
         db,
         &state.data_dir,
-        params.prune.unwrap_or(false),
     )
     .await?;
     Ok(Json(result))

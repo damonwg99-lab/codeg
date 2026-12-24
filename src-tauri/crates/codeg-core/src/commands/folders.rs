@@ -1727,13 +1727,9 @@ pub async fn git_fetch_core(
     credentials: Option<&GitCredentials>,
     db: &AppDatabase,
     data_dir: &std::path::Path,
-    prune: bool,
 ) -> Result<String, AppCommandError> {
     let mut cmd = crate::process::tokio_command("git");
     cmd.args(["fetch", "--all"]).current_dir(path);
-    if prune {
-        cmd.arg("--prune");
-    }
     prepare_remote_git_cmd(&mut cmd, path, credentials, db, data_dir).await;
 
     let output = cmd.output().await.map_err(AppCommandError::io)?;
@@ -1751,7 +1747,6 @@ pub async fn git_fetch(
     credentials: Option<GitCredentials>,
     db: tauri::State<'_, AppDatabase>,
     app_handle: tauri::AppHandle,
-    prune: Option<bool>,
 ) -> Result<String, AppCommandError> {
     let data_dir = app_handle.path().app_data_dir().map_err(|e| {
         AppCommandError::external_command("Failed to resolve app data dir", e.to_string())
@@ -1760,14 +1755,7 @@ pub async fn git_fetch(
     // `CODEG_DATA_DIR` reaches the git credential helper invoked by
     // this subprocess.
     let data_dir = crate::paths::resolve_effective_data_dir(&data_dir);
-    git_fetch_core(
-        &path,
-        credentials.as_ref(),
-        &db,
-        &data_dir,
-        prune.unwrap_or(false),
-    )
-    .await
+    git_fetch_core(&path, credentials.as_ref(), &db, &data_dir).await
 }
 
 /// Read a single git config value, or `None` when unset/empty.
@@ -2019,46 +2007,6 @@ pub async fn git_push_info(
     })
 }
 
-/// Re-arm the local remote-tracking ref after a push on a single-branch clone.
-///
-/// On a clone made without `--no-single-branch` clones a single branch by
-/// default, `refs/remotes/<remote>/<branch>` exists only for the originally
-/// cloned branch. After pushing a *different* branch the local
-/// remote-tracking ref is still missing, so the next `get_unpushed_hashes`
-/// probe would wrongly report every commit as unpushed. Run
-/// `git update-ref refs/remotes/<remote>/<branch> <branch>` here so the
-/// tracking ref exists regardless of how the clone was made.
-async fn ensure_tracking_ref(path: &str, remote: &str, branch: &str) {
-    let tracking_ref = format!("refs/remotes/{}/{}", remote, branch);
-    let _ = crate::process::tokio_command("git")
-        .args(["update-ref", &tracking_ref, branch])
-        .current_dir(path)
-        .output()
-        .await;
-}
-
-/// Resolve the pushed branch name from `branch` (explicit ref) or the
-/// currently checked-out branch, matching how `push_ref` was built.
-async fn pushed_branch_name(path: &str, branch: Option<&str>) -> Option<String> {
-    if let Some(explicit) = branch.map(str::trim).filter(|value| !value.is_empty()) {
-        return Some(explicit.to_string());
-    }
-    let output = crate::process::tokio_command("git")
-        .args(["rev-parse", "--abbrev-ref", "HEAD"])
-        .current_dir(path)
-        .output()
-        .await
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let head = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if head.is_empty() || head == "HEAD" {
-        return None;
-    }
-    Some(head)
-}
-
 /// Push a branch to a remote, setting upstream when it doesn't already track the
 /// target remote.
 ///
@@ -2182,11 +2130,6 @@ pub async fn git_push_core(
 
     if !output.status.success() {
         return Err(classify_remote_git_error("push", &output.stderr));
-    }
-
-    let tracking_branch = pushed_branch_name(path, branch).await;
-    if let Some(tracking_branch) = tracking_branch {
-        ensure_tracking_ref(path, target_remote, &tracking_branch).await;
     }
 
     let upstream_set = needs_set_upstream;
@@ -2875,50 +2818,11 @@ pub async fn git_diff(path: String, file: Option<String>) -> Result<String, AppC
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
-/// Resolve a comparison base to a ref that exists locally: the local branch
-/// when present, else a remote-tracking branch under any configured remote
-/// (e.g. an env branch that only exists on `origin`/`company`). Falls back to
-/// the bare name.
-async fn resolve_compare_ref(path: &str, name: &str) -> String {
-    if rev_parse_ref(path, &format!("refs/heads/{name}"))
-        .await
-        .is_some()
-    {
-        return name.to_string();
-    }
-    if let Ok(output) = crate::process::tokio_command("git")
-        .args(["for-each-ref", "--format=%(refname:short)", "refs/remotes"])
-        .current_dir(path)
-        .output()
-        .await
-    {
-        if output.status.success() {
-            let suffix = format!("/{name}");
-            let mut matches: Vec<String> = String::from_utf8_lossy(&output.stdout)
-                .lines()
-                .map(|l| l.trim().to_string())
-                .filter(|l| l.ends_with(&suffix) && !l.ends_with("/HEAD"))
-                .collect();
-            matches.sort();
-            if let Some(first) = matches.into_iter().next() {
-                return first;
-            }
-        }
-    }
-    name.to_string()
-}
-
-/// Tip-to-tip diff between a comparison base and a branch. When `base_branch`
-/// is given the comparison is explicit (`git diff <base> <branch>`), so the
-/// selected branch's changes are shown even when another branch is checked out
-/// in the main worktree. Without it, the historical worktree-relative
-/// behaviour (`git diff <branch>`) is preserved.
 #[cfg_attr(feature = "tauri-runtime", tauri::command)]
 pub async fn git_diff_with_branch(
     path: String,
     branch: String,
     file: Option<String>,
-    base_branch: Option<String>,
 ) -> Result<String, AppCommandError> {
     ensure_git_repo(&path)?;
 
@@ -2930,14 +2834,11 @@ pub async fn git_diff_with_branch(
     }
 
     let literal_file = file.as_deref().map(to_git_literal_pathspec);
-    let mut args = vec!["diff".to_string(), "--no-color".to_string()];
-    match base_branch.as_deref().map(str::trim) {
-        Some(base) if !base.is_empty() => {
-            let compare_ref = resolve_compare_ref(&path, base).await;
-            args.push(format!("{compare_ref}...{target_branch}"));
-        }
-        _ => args.push(target_branch.to_string()),
-    }
+    let mut args = vec![
+        "diff".to_string(),
+        "--no-color".to_string(),
+        target_branch.to_string(),
+    ];
     if let Some(ref f) = literal_file {
         args.push("--".to_string());
         args.push(f.clone());
@@ -9371,7 +9272,7 @@ branch refs/heads/main";
             .await
             .expect("commit diff");
         assert!(names_itself(&commit), "{commit}");
-        let branch = git_diff_with_branch(path, "base".to_string(), None, None)
+        let branch = git_diff_with_branch(path, "base".to_string(), None)
             .await
             .expect("branch diff");
         assert!(names_itself(&branch), "{branch}");
