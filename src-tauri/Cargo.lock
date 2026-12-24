@@ -1692,6 +1692,7 @@ dependencies = [
  "kill_tree",
  "libc",
  "mac-notification-sys",
+ "objc2",
  "regex",
  "reqwest 0.12.28",
  "sea-orm",
@@ -1867,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-mobile"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "base64 0.22.1",
  "codeg-mobile-core",
@@ -1901,6 +1902,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "chrono",
+ "codeg-relay",
  "codeg-relay-client",
  "codeg-relay-proto",
  "flate2",
@@ -8799,7 +8801,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-codeg-native"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "plist",
  "serde",
@@ -8810,7 +8812,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-codeg-secrets"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "serde",
  "serde_json",

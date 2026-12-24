@@ -22,11 +22,9 @@ import { StatusBar } from "@/components/layout/status-bar"
 import { useSidebarContext } from "@/contexts/sidebar-context"
 import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
 import {
-  WorkbenchRoutePage,
-  WorkbenchRouteStrip,
-  useHasWorkbenchRouteStrip,
-} from "@/components/workbench/workbench-content"
-import { WorkbenchTitleAsTab } from "@/components/workbench/workbench-page-title"
+  NarrowWorkbenchOverlay,
+  WorkbenchOverlay,
+} from "@/components/workbench/workbench-overlay"
 import { useAuxPanelContext } from "@/contexts/aux-panel-context"
 import { useTerminalContext } from "@/contexts/terminal-context"
 import {
@@ -34,7 +32,6 @@ import {
   useWorkspaceView,
 } from "@/contexts/workspace-context"
 import { PlatformShellProvider } from "@/components/platform/platform-shell-provider"
-import { WorkbenchOverlaySplit } from "@/components/platform/workbench-overlay-split"
 import {
   useIslandGap,
   useWorkspaceBackground,
@@ -554,34 +551,7 @@ function WorkspaceContent({ children }: { children: React.ReactNode }) {
           </ResizablePanel>
         </ResizablePanelGroup>
       </KeptMountedSurface>
-      {!isConversations ? (
-        // The canvas, as around the conversation it covers (transparent under
-        // a workspace background image — the conversation beneath is
-        // `invisible`, so nothing else paints through): the window-chrome
-        // strip on it, the page one island below.
-        <div className="absolute inset-0 z-40 flex flex-col bg-canvas ws-transparent-bg">
-          <WorkbenchTitleAsTab>
-            {/* Window-chrome strip: reserves the fixed corner overlays' h-10
-                band, seats the active route's title on the island as a tab
-                (its × goes back to the conversations), and keeps the empty
-                middle as a window-drag region. Its left reserve slides with
-                the sidebar like the tab strips' do. */}
-            <div className="island-strip flex h-10 shrink-0 items-stretch">
-              <ChromeReserve width={leftCornerWidth} />
-              <WorkbenchRouteStrip />
-              <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
-            </div>
-            {/* [ai-platform] Route body, or a route + file-column split when
-                files are open on the route (see workbench-overlay-split.tsx). */}
-            <div
-              className="island-bg relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl"
-              data-island=""
-            >
-              <WorkbenchOverlaySplit />
-            </div>
-          </WorkbenchTitleAsTab>
-        </div>
-      ) : null}
+      <WorkbenchOverlay leftCornerWidth={leftCornerWidth} />
     </div>
   )
 }
@@ -590,7 +560,6 @@ function MobileWorkspaceContent({ children }: { children: React.ReactNode }) {
   const { mode, activePane } = useWorkspaceView()
   const { activateConversationPane } = useWorkspaceActions()
   const { isConversations } = useWorkbenchRoute()
-  const hasRouteStrip = useHasWorkbenchRouteStrip()
 
   const showConversation =
     mode === "conversation" || activePane === "conversation"
@@ -621,21 +590,7 @@ function MobileWorkspaceContent({ children }: { children: React.ReactNode }) {
           {children}
         </MobileWorkspacePanes>
       </KeptMountedSurface>
-      {!isConversations ? (
-        // Same canvas as the desktop overlay: conversation-identical background
-        // (opaque normally, transparent under a workspace background image).
-        <div className="absolute inset-0 z-40 flex flex-col bg-background ws-transparent-bg">
-          {hasRouteStrip ? (
-            <div className="flex h-10 shrink-0 items-stretch border-b border-border/50 ws-chrome-border">
-              <WorkbenchRouteStrip />
-              <div className="min-w-0 flex-1" />
-            </div>
-          ) : null}
-          <div className="min-h-0 flex-1">
-            <WorkbenchRoutePage />
-          </div>
-        </div>
-      ) : null}
+      <NarrowWorkbenchOverlay />
     </div>
   )
 }
@@ -1498,7 +1453,6 @@ function FolderLayoutShell({ children }: { children: React.ReactNode }) {
     </div>
   )
 }
-
 
 export default function WorkspaceLayout({
   children,
