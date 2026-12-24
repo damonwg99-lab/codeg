@@ -282,6 +282,16 @@ cargo 按最小满足原则保持 lock 已有版本，"重新生成"≠"升到�
 - 合入：用户测试通过后快进合入 `release/ai-platform` @ `12cc84c1b`；版本升 `1.2.18`（`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / `codeg-mcp` `cargo check` ✅ / `post-merge-check` ✅）；`release/ai-platform` 与 tag `v1.2.18` 已推送 origin
 - 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.58.2.md`
 
+### v0.59.0（2026-12-24，任务 91）
+- 分支：`release/ai-platform-merge-main-v0.59.0`（自 `release/ai-platform` @ `1abb853d0` 切出），备份 `backup/release/ai-platform-pre-main-merge-91-v0.59.0`；合并提交 `32d4918c7`；版本保持 `1.2.18`
+- 上游：`spacering-net/codeg` main v0.59.0 @ `61ad987e4`（相对 v0.58.2 新增 31 commits / 196 files；交集 24 文件）。fork `origin/main` 仍在 v0.58.2 且已包含，用户确认合并上游官方 main
+- 上游重点：扩展页常驻后台 `keepPagesAlive`、Antigravity 1.6.3 / CodeBuddy 2.191.6 / Qoder 1.2.4、Cursor 解析与耗时、会话导出修复、Mobile 2.2.0、外观同步
+- 冲突 5 文件：4 机械（version ×3 + `Cargo.lock`）+ `layout.tsx`。上游抽出 `workbench-overlay.tsx`（`WorkbenchOverlay` / `NarrowWorkbenchOverlay`）；采用上游结构，二开 `WorkbenchOverlaySplit` 接缝迁入 `workbench-overlay.tsx` 桌面 overlay（位于岛内、保留 `ExtensionPages`），`layout.tsx` 保留 `PlatformShellProvider`
+- 新增上游测试 `workbench-overlay.test.tsx` 补充二开 `WorkbenchOverlaySplit` mock；`[ai-platform]` 标记 52 处
+- 验证：`pnpm build` ✅ / 桌面 `cargo check` ✅ / server `cargo check` ✅ / `codeg-mcp` `cargo check` ✅ / 定向 vitest（9 文件 202 用例）✅ / 变更 TS eslint ✅ / `post-merge-check` ✅
+- 未推送、未合入 `release/ai-platform`
+- 详细报告：`_knowledge/.private/tasks/91/ai-intermediate/merge-report-v0.59.0.md`
+
 ### 入口移除（2026-12-04，任务 91）
 - `bd052f5b3` 隐藏会话框任务上下文图标；`f1f4a5152` 摘除任务分解接线（二开实现全保留）
 - 原则：只摘上游文件里的接线，二开独有文件与后端命令/实体/DB 表全部保留
