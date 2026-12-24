@@ -58,7 +58,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { useActiveFolder } from "@/contexts/active-folder-context"
 import { useTabStore } from "@/contexts/tab-context"
-import { useWorkspaceActions } from "@/contexts/workspace-context"
 import { useAuxTabShown } from "@/hooks/use-aux-tab-active"
 import { useWorkspaceStateStore } from "@/hooks/use-workspace-state-store"
 import { useGitQuickActions } from "@/hooks/use-git-quick-actions"
@@ -74,6 +73,7 @@ import { CommitMessageSettingsDialog } from "@/components/layout/commit-message-
 import { CommitUntrackedFilesDialog } from "@/components/layout/commit-untracked-files-dialog"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
+import { useScopedWorkspaceActions } from "@/components/layout/right-panel-scoped-actions"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import {
   deleteFileTreeEntry,
@@ -534,27 +534,10 @@ export function GitChangesTab() {
   // Clears the instant the deferred render catches up.
   const tabs = useTabStore((s) => s.tabs)
   const activeTabId = useTabStore((s) => s.activeTabId)
-  const { openFilePreview, openWorkingTreeDiff } = useWorkspaceActions()
+  const { openFilePreview, openWorkingTreeDiff } = useScopedWorkspaceActions(
+    folder?.id
+  )
   const workspaceState = useWorkspaceStateStore(folder?.path ?? null)
-
-  // Openers default to the global active folder, which may differ from the
-  // repo scoped to this tab. Pin them to the scoped target folder.
-  const openTargetWorkingTreeDiff = useCallback(
-    (rawPath?: string, options?: Parameters<typeof openWorkingTreeDiff>[1]) =>
-      openWorkingTreeDiff(rawPath, {
-        ...options,
-        folderId: folder?.id,
-      }),
-    [folder?.id, openWorkingTreeDiff]
-  )
-  const openTargetFilePreview = useCallback(
-    (rawPath: string, options?: Parameters<typeof openFilePreview>[1]) =>
-      openFilePreview(rawPath, {
-        ...options,
-        folderId: folder?.id,
-      }),
-    [folder?.id, openFilePreview]
-  )
 
   const [expandedTrackedPaths, setExpandedTrackedPaths] = useState<Set<string>>(
     new Set()
@@ -1334,7 +1317,7 @@ export function GitChangesTab() {
               </ContextMenuItem>
               <ContextMenuItem
                 onSelect={() => {
-                  void openTargetWorkingTreeDiff(node.path, {
+                  void openWorkingTreeDiff(node.path, {
                     mode: "overview",
                   })
                 }}
@@ -1388,7 +1371,7 @@ export function GitChangesTab() {
               className="w-full min-w-0 cursor-pointer"
               name={node.name}
               onClick={() => {
-                void openTargetWorkingTreeDiff(file.path)
+                void openWorkingTreeDiff(file.path)
               }}
               path={node.path}
               title={file.path}
@@ -1415,14 +1398,14 @@ export function GitChangesTab() {
               disabled={!canOpenCurrentFile}
               onSelect={() => {
                 if (!canOpenCurrentFile) return
-                void openTargetFilePreview(file.path)
+                void openFilePreview(file.path)
               }}
             >
               {tCommon("openFile")}
             </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
-                void openTargetWorkingTreeDiff(file.path)
+                void openWorkingTreeDiff(file.path)
               }}
             >
               {tCommon("viewDiff")}
@@ -1463,8 +1446,8 @@ export function GitChangesTab() {
       handleOpenCommitWindow,
       handleRequestDelete,
       handleRequestRollback,
-      openTargetFilePreview,
-      openTargetWorkingTreeDiff,
+      openFilePreview,
+      openWorkingTreeDiff,
       t,
       tCommon,
       tFileTree,
@@ -1509,7 +1492,7 @@ export function GitChangesTab() {
               </ContextMenuItem>
               <ContextMenuItem
                 onSelect={() => {
-                  void openTargetWorkingTreeDiff(node.path, {
+                  void openWorkingTreeDiff(node.path, {
                     mode: "overview",
                   })
                 }}
@@ -1566,7 +1549,7 @@ export function GitChangesTab() {
               className="w-full min-w-0 cursor-pointer"
               name={node.name}
               onClick={() => {
-                void openTargetWorkingTreeDiff(file.path)
+                void openWorkingTreeDiff(file.path)
               }}
               path={node.path}
               title={file.path}
@@ -1585,14 +1568,14 @@ export function GitChangesTab() {
             </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
-                void openTargetFilePreview(file.path)
+                void openFilePreview(file.path)
               }}
             >
               {tCommon("openFile")}
             </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
-                void openTargetWorkingTreeDiff(file.path)
+                void openWorkingTreeDiff(file.path)
               }}
             >
               {tCommon("viewDiff")}
@@ -1640,8 +1623,8 @@ export function GitChangesTab() {
       handleAddToVcs,
       handleRequestDelete,
       handleRequestRollback,
-      openTargetFilePreview,
-      openTargetWorkingTreeDiff,
+      openFilePreview,
+      openWorkingTreeDiff,
       t,
       tCommon,
       tFileTree,
@@ -1651,7 +1634,6 @@ export function GitChangesTab() {
   if (!folder) {
     return <AuxPanelNoFolderEmpty />
   }
-
 
   // `folderStale`: skeleton over the previous folder's rows while the deferred
   // render catches up to the switch (see the declaration above).
@@ -1994,7 +1976,7 @@ export function GitChangesTab() {
                       </ContextMenuItem>
                       <ContextMenuItem
                         onSelect={() => {
-                          void openTargetWorkingTreeDiff(".", {
+                          void openWorkingTreeDiff(".", {
                             mode: "overview",
                           })
                         }}
@@ -2112,7 +2094,7 @@ export function GitChangesTab() {
                       </ContextMenuItem>
                       <ContextMenuItem
                         onSelect={() => {
-                          void openTargetWorkingTreeDiff(".", {
+                          void openWorkingTreeDiff(".", {
                             mode: "overview",
                           })
                         }}

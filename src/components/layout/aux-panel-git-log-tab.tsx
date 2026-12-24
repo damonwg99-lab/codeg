@@ -92,12 +92,12 @@ import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-e
 import { GitLogCommitMessage } from "@/components/layout/git-log-commit-message"
 import { GitLogBranchFilterList } from "@/components/layout/git-log-branch-filter-list"
 import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
+import { useScopedWorkspaceActions } from "@/components/layout/right-panel-scoped-actions"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import { RemoteManageDialog } from "@/components/layout/remote-manage-dialog"
 import { subscribe } from "@/lib/platform"
 import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
 import { useActiveFolder } from "@/contexts/active-folder-context"
-import { useWorkspaceActions } from "@/contexts/workspace-context"
 import { useAuxTabShown } from "@/hooks/use-aux-tab-active"
 import { useWorkspaceStateStore } from "@/hooks/use-workspace-state-store"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -1293,17 +1293,8 @@ export function GitLogTab() {
   // subtree) so a click can't route a commit diff / file opener to the NEW
   // folder (openers default to it when folderId is omitted — see
   // resolveTargetFolder). Clears the instant the deferred render catches up.
-  const { openCommitDiff, openFilePreview } = useWorkspaceActions()
-  // Openers default to the global active folder, which may differ from the
-  // repo scoped to this tab. Pin them to the scoped target folder.
-  const openTargetCommitDiff = useCallback(
-    (commit: string, path?: string, message?: string) =>
-      openCommitDiff(commit, path, message, { folderId: folder?.id }),
-    [folder?.id, openCommitDiff]
-  )
-  const openTargetFilePreview = useCallback(
-    (path: string) => openFilePreview(path, { folderId: folder?.id }),
-    [folder?.id, openFilePreview]
+  const { openCommitDiff, openFilePreview } = useScopedWorkspaceActions(
+    folder?.id
   )
   const workspaceState = useWorkspaceStateStore(folder?.path ?? null)
   const isGitRepo = workspaceState.isGitRepo
@@ -2263,7 +2254,10 @@ export function GitLogTab() {
         {repoSwitcher}
         <ScrollArea className="h-full px-3 py-3">
           <div className="flex flex-col items-center justify-center min-h-full gap-1 p-6 text-center">
-            <GitBranch className="size-5 text-muted-foreground/60" aria-hidden />
+            <GitBranch
+              className="size-5 text-muted-foreground/60"
+              aria-hidden
+            />
             <p className="text-sm font-medium">{t("notAGitRepoTitle")}</p>
             <p className="text-xs text-muted-foreground">
               {t("notAGitRepoHint")}
@@ -2549,10 +2543,8 @@ export function GitLogTab() {
                                         commitHash={entry.full_hash}
                                         files={commitFiles}
                                         folderName={folderName}
-                                        onOpenCommitDiff={openTargetCommitDiff}
-                                        onOpenFilePreview={
-                                          openTargetFilePreview
-                                        }
+                                        onOpenCommitDiff={openCommitDiff}
+                                        onOpenFilePreview={openFilePreview}
                                       />
                                     ) : (
                                       <div className="space-y-1">
@@ -2611,7 +2603,7 @@ export function GitLogTab() {
                             </ContextMenuItem>
                             <ContextMenuItem
                               onSelect={() => {
-                                void openTargetCommitDiff(
+                                void openCommitDiff(
                                   entry.full_hash,
                                   undefined,
                                   entry.message

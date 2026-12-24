@@ -22,15 +22,13 @@ import { useAuxPanelContext } from "@/contexts/aux-panel-context"
 import { useTabStore } from "@/contexts/tab-context"
 import { useTerminalContext } from "@/contexts/terminal-context"
 import { useIsMobile } from "@/hooks/use-mobile"
-import {
-  useWorkspaceActions,
-  useWorkspaceFileTabs,
-} from "@/contexts/workspace-context"
+import { useWorkspaceFileTabs } from "@/contexts/workspace-context"
 import { useWorkspaceStateStore } from "@/hooks/use-workspace-state-store"
 import { detectPlatform } from "@/hooks/use-platform"
 import { findOwningFolder } from "@/lib/file-open-target"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
 import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
+import { useScopedWorkspaceActions } from "@/components/layout/right-panel-scoped-actions"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import { WorkspaceUploadDialog } from "@/components/layout/workspace-upload-dialog"
 import { OpenInSubContent } from "@/components/layout/open-in-menu"
@@ -1170,27 +1168,7 @@ export function FileTreeTab() {
   const { createTerminalInDirectory } = useTerminalContext()
   const { activeFilePath } = useWorkspaceFileTabs()
   const { openBranchDiff, openFilePreview, openWorkingTreeDiff } =
-    useWorkspaceActions()
-  // Openers default to the global active folder, which may differ from the
-  // folder scoped to the right panel. Pin them to the scoped target folder.
-  const openTargetFilePreview = useCallback(
-    (path: string, options?: Parameters<typeof openFilePreview>[1]) =>
-      openFilePreview(path, { ...options, folderId: folder?.id }),
-    [folder?.id, openFilePreview]
-  )
-  const openTargetWorkingTreeDiff = useCallback(
-    (path?: string, options?: Parameters<typeof openWorkingTreeDiff>[1]) =>
-      openWorkingTreeDiff(path, { ...options, folderId: folder?.id }),
-    [folder?.id, openWorkingTreeDiff]
-  )
-  const openTargetBranchDiff = useCallback(
-    (
-      branch: string,
-      path?: string,
-      options?: { mode?: "default" | "overview"; folderId?: number }
-    ) => openBranchDiff(branch, path, { ...options, folderId: folder?.id }),
-    [folder?.id, openBranchDiff]
-  )
+    useScopedWorkspaceActions(folder?.id)
   // File tab paths are absolute; the tree's node paths are relative to
   // THIS panel's folder — derive the relative form (undefined when the
   // active file lives outside this folder, which correctly unselects).
@@ -1802,12 +1780,12 @@ export function FileTreeTab() {
       // clicked row (which may unmount on lazy-load / git refresh).
       treeContainerRef.current?.focus({ preventScroll: true })
       if (!filePathSet.has(path)) return
-      void openTargetFilePreview(path)
+      void openFilePreview(path)
       // On mobile the file tree lives in a Drawer overlay — close it so the
       // opened file is visible in the main pane.
       if (isMobile) setAuxOpen(false)
     },
-    [filePathSet, openTargetFilePreview, isMobile, setAuxOpen]
+    [filePathSet, openFilePreview, isMobile, setAuxOpen]
   )
 
   // ─── File-tree keyboard navigation (IDEA-style project tree) ───
@@ -1881,7 +1859,7 @@ export function FileTreeTab() {
           break
         case "open":
           focusTreeRow(action.path)
-          void openTargetFilePreview(action.path)
+          void openFilePreview(action.path)
           break
         case "noop":
           break
@@ -1894,7 +1872,7 @@ export function FileTreeTab() {
       expandTreePath,
       collapseTreePath,
       toggleTreePath,
-      openTargetFilePreview,
+      openFilePreview,
     ]
   )
 
@@ -2876,11 +2854,11 @@ export function FileTreeTab() {
       setComparing(true)
       try {
         if (compareTarget.kind === "dir") {
-          await openTargetBranchDiff(nextBranch, compareTarget.path, {
+          await openBranchDiff(nextBranch, compareTarget.path, {
             mode: "overview",
           })
         } else {
-          await openTargetBranchDiff(nextBranch, compareTarget.path)
+          await openBranchDiff(nextBranch, compareTarget.path)
         }
         setCompareTarget(null)
         setCompareBranchFilter("")
@@ -2889,7 +2867,7 @@ export function FileTreeTab() {
         setComparing(false)
       }
     },
-    [compareTarget, comparing, openTargetBranchDiff]
+    [compareTarget, comparing, openBranchDiff]
   )
 
   const rootNodeName = useMemo(() => {
@@ -2917,7 +2895,6 @@ export function FileTreeTab() {
   if (!folder) {
     return <AuxPanelNoFolderEmpty />
   }
-
 
   // `folderStale` forces the skeleton over the previous folder's tree while the
   // deferred render catches up to the switch (its nodes are still loaded, so the
@@ -3022,13 +2999,13 @@ export function FileTreeTab() {
                             ancestorGitignoreIgnored={false}
                             ancestorUntracked={false}
                             onOpenFilePreview={(path) => {
-                              void openTargetFilePreview(path)
+                              void openFilePreview(path)
                             }}
                             onOpenFileDiff={(path) => {
-                              void openTargetWorkingTreeDiff(path)
+                              void openWorkingTreeDiff(path)
                             }}
                             onOpenDirDiff={(path) => {
-                              void openTargetWorkingTreeDiff(path, {
+                              void openWorkingTreeDiff(path, {
                                 mode: "overview",
                               })
                             }}
@@ -3091,7 +3068,7 @@ export function FileTreeTab() {
                           </ContextMenuItem>
                           <ContextMenuItem
                             onSelect={() =>
-                              void openTargetWorkingTreeDiff(".", {
+                              void openWorkingTreeDiff(".", {
                                 mode: "overview",
                               })
                             }
