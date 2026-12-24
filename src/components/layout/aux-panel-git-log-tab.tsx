@@ -91,8 +91,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
 import { GitLogCommitMessage } from "@/components/layout/git-log-commit-message"
 import { GitLogBranchFilterList } from "@/components/layout/git-log-branch-filter-list"
-import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
+import {
+  useRightPanelScopedFolder,
+  withScopeBar,
+} from "@/components/layout/right-panel-folder-scope"
 import { useScopedWorkspaceActions } from "@/components/layout/right-panel-scoped-actions"
+import { useScopedGitLogLocalHead } from "@/components/layout/aux-panel-git-log-scope"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
 import { RemoteManageDialog } from "@/components/layout/remote-manage-dialog"
 import { subscribe } from "@/lib/platform"
@@ -108,7 +112,6 @@ import {
 } from "@/hooks/use-git-quick-actions"
 import {
   getGitBranch,
-  getGitHead,
   gitCommitBranches,
   gitCommitFiles,
   gitCurrentUser,
@@ -2027,40 +2030,11 @@ export function GitLogTab() {
   // stale DB column, and which collapses "detached" and "not polled yet" into
   // the same null.
   //
-  // The global poll only covers the active folder. When this tab is viewing a
-  // sibling repo through the shared right-panel scope, poll that repo's HEAD
-  // locally with the same cadence so external checkouts still refresh it.
-  const localHeadFolderId =
-    liveFolder && activeFolder && liveFolder.id !== activeFolder.id
-      ? liveFolder.id
-      : null
-  const localHeadFolderPath =
-    localHeadFolderId != null ? (liveFolder?.path ?? null) : null
-  const [localHead, setLocalHead] = useState<{
-    folderId: number
-    signature: string | null
-  } | null>(null)
-  useEffect(() => {
-    if (localHeadFolderId == null || !localHeadFolderPath) return
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const poll = async () => {
-      try {
-        const head = await getGitHead(localHeadFolderPath)
-        if (cancelled) return
-        const signature = head.is_repo ? (head.branch ?? head.short_sha) : null
-        setLocalHead({ folderId: localHeadFolderId, signature })
-        timer = setTimeout(poll, head.is_repo ? 10_000 : 60_000)
-      } catch {
-        if (!cancelled) timer = setTimeout(poll, 60_000)
-      }
-    }
-    void poll()
-    return () => {
-      cancelled = true
-      if (timer) clearTimeout(timer)
-    }
-  }, [localHeadFolderId, localHeadFolderPath])
+  // [ai-platform] Sibling-repo HEAD polling lives in the fork hook.
+  const { localHeadFolderId, localHead } = useScopedGitLogLocalHead(
+    liveFolder,
+    activeFolder
+  )
 
   const polledHead = useAppWorkspaceStore((s) =>
     folder ? (s.gitHeads.get(folder.id) ?? null) : null
@@ -2207,9 +2181,9 @@ export function GitLogTab() {
   // `folderStale`: skeleton over the previous folder's commits while the deferred
   // render catches up to the switch (see the declaration above).
   if (loading || folderStale) {
-    return (
+    return withScopeBar(
+      repoSwitcher,
       <div className="flex h-full min-h-0 flex-col">
-        {repoSwitcher}
         <LogHeader
           branchList={branchList}
           currentBranch={currentBranch}
@@ -2249,34 +2223,29 @@ export function GitLogTab() {
   if (!isGitRepo || notAGitRepo) {
     // No actions menu here, as there is no filter row: nothing to pull,
     // fetch or push in a folder that isn't a repository.
-    return (
-      <>
-        {repoSwitcher}
-        <ScrollArea className="h-full px-3 py-3">
-          <div className="flex flex-col items-center justify-center min-h-full gap-1 p-6 text-center">
-            <GitBranch
-              className="size-5 text-muted-foreground/60"
-              aria-hidden
-            />
-            <p className="text-sm font-medium">{t("notAGitRepoTitle")}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("notAGitRepoHint")}
-            </p>
-            {isGitRepo && (
-              <Button
-                variant="ghost"
-                size="xs"
-                className="mt-2"
-                onClick={() => {
-                  void fetchLog()
-                }}
-              >
-                {t("retry")}
-              </Button>
-            )}
-          </div>
-        </ScrollArea>
-      </>
+    return withScopeBar(
+      repoSwitcher,
+      <ScrollArea className="h-full px-3 py-3">
+        <div className="flex flex-col items-center justify-center min-h-full gap-1 p-6 text-center">
+          <GitBranch className="size-5 text-muted-foreground/60" aria-hidden />
+          <p className="text-sm font-medium">{t("notAGitRepoTitle")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("notAGitRepoHint")}
+          </p>
+          {isGitRepo && (
+            <Button
+              variant="ghost"
+              size="xs"
+              className="mt-2"
+              onClick={() => {
+                void fetchLog()
+              }}
+            >
+              {t("retry")}
+            </Button>
+          )}
+        </div>
+      </ScrollArea>
     )
   }
 

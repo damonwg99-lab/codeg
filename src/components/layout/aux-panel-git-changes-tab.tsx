@@ -72,7 +72,10 @@ import { CommitMessageGenerateButton } from "@/components/layout/commit-message-
 import { CommitMessageSettingsDialog } from "@/components/layout/commit-message-settings-dialog"
 import { CommitUntrackedFilesDialog } from "@/components/layout/commit-untracked-files-dialog"
 import { GIT_TOOLBAR_ICON_BUTTON_CLASS } from "@/components/layout/git-toolbar-controls"
-import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
+import {
+  useRightPanelScopedFolder,
+  withScopeBar,
+} from "@/components/layout/right-panel-folder-scope"
 import { useScopedWorkspaceActions } from "@/components/layout/right-panel-scoped-actions"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import {
@@ -1638,27 +1641,23 @@ export function GitChangesTab() {
   // `folderStale`: skeleton over the previous folder's rows while the deferred
   // render catches up to the switch (see the declaration above).
   if (loading || folderStale) {
-    return (
-      <>
-        {repoSwitcher}
-        <div className="p-2 space-y-2">
-          <Skeleton className="h-6 w-full" />
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-2/3" />
-        </div>
-      </>
+    return withScopeBar(
+      repoSwitcher,
+      <div className="p-2 space-y-2">
+        <Skeleton className="h-6 w-full" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
     )
   }
 
   if (error) {
-    return (
-      <>
-        {repoSwitcher}
-        <div className="p-2 text-xs text-destructive">
-          <p>{error}</p>
-        </div>
-      </>
+    return withScopeBar(
+      repoSwitcher,
+      <div className="p-2 text-xs text-destructive">
+        <p>{error}</p>
+      </div>
     )
   }
 

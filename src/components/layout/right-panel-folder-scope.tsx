@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ReactNode,
 } from "react"
 import { Check, ChevronDown, GitBranch } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -216,6 +217,22 @@ export function useRightPanelFolderScope(activeFolder: FolderDetail | null): {
       targetFolder != null &&
       targetFolder.id !== activeFolderId,
   }
+}
+
+/**
+ * Render an aux-panel branch body below the shared right-panel scope bar while
+ * keeping the branch's own JSX layout unchanged.
+ */
+export function withScopeBar(
+  scopeBar: ReactNode,
+  content: ReactNode
+): ReactNode {
+  return (
+    <>
+      {scopeBar}
+      {content}
+    </>
+  )
 }
 
 /**

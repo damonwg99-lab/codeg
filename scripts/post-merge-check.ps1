@@ -72,6 +72,7 @@ if (problems.length) { console.error(problems.join("; ")); process.exit(1); }
     "src/components/workbench/workbench-overlay.tsx",
     "src/components/layout/right-panel-folder-scope.tsx",
     "src/components/layout/right-panel-scoped-actions.ts",
+    "src/components/layout/aux-panel-git-log-scope.ts",
     "src-tauri/src/platform/project/git_ops.rs",
     "src-tauri/src/web/handlers/platform/git.rs",
     "src/contexts/platform-workbench-route-context.tsx",

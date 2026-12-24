@@ -27,7 +27,10 @@ import { useWorkspaceStateStore } from "@/hooks/use-workspace-state-store"
 import { detectPlatform } from "@/hooks/use-platform"
 import { findOwningFolder } from "@/lib/file-open-target"
 import { AuxPanelNoFolderEmpty } from "@/components/layout/aux-panel-no-folder-empty"
-import { useRightPanelScopedFolder } from "@/components/layout/right-panel-folder-scope"
+import {
+  useRightPanelScopedFolder,
+  withScopeBar,
+} from "@/components/layout/right-panel-folder-scope"
 import { useScopedWorkspaceActions } from "@/components/layout/right-panel-scoped-actions"
 import { WorkspaceDegradedBanner } from "@/components/layout/workspace-degraded-banner"
 import { WorkspaceUploadDialog } from "@/components/layout/workspace-upload-dialog"
@@ -2900,38 +2903,34 @@ export function FileTreeTab() {
   // deferred render catches up to the switch (its nodes are still loaded, so the
   // `nodes.length === 0` guard alone wouldn't — see the declaration above).
   if (folderStale || (loading && nodes.length === 0)) {
-    return (
-      <>
-        {repoSwitcher}
-        <div className="p-3 space-y-2">
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2 ml-4" />
-          <Skeleton className="h-4 w-2/3 ml-4" />
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-3/4 ml-4" />
-        </div>
-      </>
+    return withScopeBar(
+      repoSwitcher,
+      <div className="p-3 space-y-2">
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/2 ml-4" />
+        <Skeleton className="h-4 w-2/3 ml-4" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-4 w-3/4 ml-4" />
+      </div>
     )
   }
 
   if (error) {
-    return (
-      <>
-        {repoSwitcher}
-        <div className="p-3 text-xs text-destructive">
-          <p>{error}</p>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="mt-2"
-            onClick={() => {
-              void fetchTree()
-            }}
-          >
-            {t("retry")}
-          </Button>
-        </div>
-      </>
+    return withScopeBar(
+      repoSwitcher,
+      <div className="p-3 text-xs text-destructive">
+        <p>{error}</p>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="mt-2"
+          onClick={() => {
+            void fetchTree()
+          }}
+        >
+          {t("retry")}
+        </Button>
+      </div>
     )
   }
 
