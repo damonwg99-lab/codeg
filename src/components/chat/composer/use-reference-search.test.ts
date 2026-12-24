@@ -191,7 +191,6 @@ describe("buildReferenceGroups", () => {
   it("returns the five groups in a fixed order (no skill group)", () => {
     const groups = buildReferenceGroups("", emptySources())
     expect(groups.map((g) => g.kind)).toEqual([
-      "context",
       "file",
       "agent",
       "assistant",
@@ -202,14 +201,13 @@ describe("buildReferenceGroups", () => {
 
   it("keeps every group present (empty groups are not dropped)", () => {
     const groups = buildReferenceGroups("", emptySources())
-    expect(groups).toHaveLength(6)
+    expect(groups).toHaveLength(5)
     expect(groups.every((g) => g.items.length === 0)).toBe(true)
   })
 
   it("defaults the group headings to the English labels", () => {
     const groups = buildReferenceGroups("", emptySources())
     expect(groups.map((g) => g.label)).toEqual([
-      DEFAULT_GROUP_LABELS.context,
       DEFAULT_GROUP_LABELS.file,
       DEFAULT_GROUP_LABELS.agent,
       DEFAULT_GROUP_LABELS.assistant,
@@ -226,7 +224,6 @@ describe("buildReferenceGroups", () => {
       session: "会话",
       commit: "提交",
       skill: "技能",
-      context: "上下文",
     }
     const groups = buildReferenceGroups("", emptySources(), labels)
     expect(itemsOf(groups, "file")).toBeDefined()
@@ -778,7 +775,6 @@ describe("useReferenceSearch", () => {
     expect(itemsOf(groups, "commit")).toHaveLength(0)
     // Still every group, so the provider's shape doesn't depend on the tabs.
     expect(groups.map((g) => g.kind)).toEqual([
-      "context",
       "file",
       "agent",
       "assistant",

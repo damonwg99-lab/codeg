@@ -11,11 +11,11 @@ import { openPersonalAgentPage } from "@/lib/personal-agent-open"
 import { usePersonalAgentUi } from "@/stores/personal-agent-ui-store"
 
 import type { MentionUiLabels } from "./suggestion/types"
-import type { ReferenceGroupLabels } from "./use-reference-search"
+import type { PlatformReferenceGroupLabels } from "@/components/platform/use-platform-reference-search"
 
 export interface ComposerMentionLabels {
   /** Group headings, doubling as the panel's tab labels. */
-  groupLabels: ReferenceGroupLabels
+  groupLabels: PlatformReferenceGroupLabels
   /** Empty / loading / listbox name / "more results" / count announcement. */
   uiLabels: MentionUiLabels
   /** The primary assistant's name while it has none of its own, for its
@@ -38,7 +38,7 @@ export function useComposerMentionLabels(): ComposerMentionLabels {
   const t = useTranslations("Folder.chat.messageInput")
   const tPlatformChat = useTranslations("Platform.chat")
   const tPa = useTranslations("PersonalAgent")
-  const groupLabels = useMemo<ReferenceGroupLabels>(
+  const groupLabels = useMemo<PlatformReferenceGroupLabels>(
     () => ({
       file: t("mentionGroupFile"),
       agent: t("mentionGroupAgent"),

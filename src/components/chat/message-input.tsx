@@ -163,7 +163,7 @@ import { sessionToSuggestion } from "@/components/chat/composer/suggestion/adapt
 import { editorHasReference } from "@/components/chat/composer/attachment-files"
 import type { ReferenceAttrs } from "@/components/chat/composer/types"
 import type { Editor, JSONContent } from "@tiptap/core"
-import { useReferenceSearch } from "@/components/chat/composer/use-reference-search"
+import { usePlatformReferenceSearch } from "@/components/platform/use-platform-reference-search"
 import { useComposerMentionLabels } from "@/components/chat/composer/use-composer-mention-labels"
 import { ComposerAddMenu } from "@/components/chat/composer/composer-add-menu"
 import { ExtensionAttachmentSourceItems } from "@/components/extensions/mounts/attachment-sources"
@@ -758,7 +758,7 @@ export function MessageInput({
     isActive,
   })
 
-  const referenceSearch = useReferenceSearch({
+  const referenceSearch = usePlatformReferenceSearch({
     defaultPath: defaultPath ?? null,
     enabled: isActive,
     labels: referenceGroupLabels,
@@ -2332,8 +2332,6 @@ export function MessageInput({
     },
     [handleModeSelect, onConfigOptionChange]
   )
-
-
 
   const actionButtons = isEditingQueueItem ? (
     <div className="flex items-center gap-1">

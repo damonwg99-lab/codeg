@@ -11,8 +11,6 @@ import type {
   GitLogEntry,
   RosterEntry,
 } from "@/lib/types"
-import type { KnowledgeDocInfo } from "@/lib/platform/types"
-import { kbDocToSuggestion, matchesKbDoc } from "@/lib/platform/kb-suggestion"
 import { useRoster } from "@/stores/personal-agent-roster-store"
 import { randomUUID } from "@/lib/utils"
 
@@ -54,7 +52,6 @@ export interface ReferenceGroupLabels {
   session: string
   commit: string
   skill: string
-  context: string
 }
 
 /**
@@ -68,7 +65,6 @@ export const DEFAULT_GROUP_LABELS: ReferenceGroupLabels = {
   session: "Sessions",
   commit: "Commits",
   skill: "Skills",
-  context: "Context",
 }
 
 /** Raw, already-loaded data the pure group builder turns into suggestions. */
@@ -95,7 +91,6 @@ export interface ReferenceSearchSources {
   commits: GitLogEntry[]
   /** Repo identity for commit URIs; null disables the commit group. */
   repoKey: string | null
-  kbDocs?: KnowledgeDocInfo[]
 }
 
 /** A folder offered whole in the `@` panel: what it is called, where. */
@@ -224,19 +219,7 @@ export function buildReferenceGroups(
     }
   }
 
-  // [ai-platform] Knowledge base documents (refType: "context")
-  const kbMatches = (sources.kbDocs ?? [])
-    .filter((doc) => matchesKbDoc(doc, q))
-    .map((doc) => kbDocToSuggestion(doc))
-  const kbItems = kbMatches.slice(0, MAX_PER_GROUP)
-
   return [
-    {
-      kind: "context",
-      label: labels.context || "Knowledge Docs",
-      items: kbItems,
-      truncated: kbMatches.length > MAX_PER_GROUP,
-    },
     {
       kind: "file",
       label: labels.file,
@@ -290,8 +273,6 @@ export interface UseReferenceSearchOptions {
   primaryAssistantName?: string
   /** Whole folders offered ahead of the files (`ReferenceSearchSources`). */
   folders?: readonly MentionFolder[]
-  /** [ai-platform] Knowledge docs offered under the platform context group. */
-  kbDocs?: KnowledgeDocInfo[] | null
 }
 
 /**
@@ -324,7 +305,6 @@ export function useReferenceSearch({
   excludeAssistantUid = null,
   primaryAssistantName,
   folders,
-  kbDocs,
 }: UseReferenceSearchOptions): ReferenceSearch {
   const path = defaultPath || null
 
@@ -344,7 +324,6 @@ export function useReferenceSearch({
   const pathRef = useRef(path)
   const enabledRef = useRef(enabled)
   const labelsRef = useRef(labels)
-  const kbDocsRef = useRef(kbDocs)
   const foldersRef = useRef(folders)
 
   // `pathRef` and `enabledRef` gate the post-await freshness check in `search`,
@@ -369,7 +348,6 @@ export function useReferenceSearch({
     primaryNameRef.current = primaryAssistantName
     labelsRef.current = labels
     foldersRef.current = folders
-    kbDocsRef.current = kbDocs ?? undefined
   }, [
     agents,
     assistants,
@@ -377,7 +355,6 @@ export function useReferenceSearch({
     primaryAssistantName,
     labels,
     folders,
-    kbDocs,
   ])
 
   // Lazily-fetched network sources, key-cached so repeat searches reuse the
@@ -512,8 +489,6 @@ export function useReferenceSearch({
             sessions,
             commits,
             repoKey: path,
-            // [ai-platform] knowledge-base documents (refType: "context")
-            kbDocs: kbDocsRef.current ?? undefined,
           },
           labelsRef.current ?? DEFAULT_GROUP_LABELS
         ).map((group) =>
