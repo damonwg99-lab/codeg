@@ -17,9 +17,16 @@ import {
 } from "@/components/chat/decomposition-overlay-context"
 import { createDecomposition, createTask } from "@/lib/platform/api"
 import {
+  createTimelineAdapter,
+  type AdapterMessageText,
+} from "@/lib/adapters/ai-elements-adapter"
+import { legacyTurnOfMessage } from "@/lib/adapters/timeline-turns"
+import { usePageHandoffName } from "@/lib/browser/use-page-handoff-name"
+import {
   useConversationRuntimeStore,
-  selectTimelineTurns,
+  selectTimelineView,
 } from "@/stores/conversation-runtime-store"
+import type { MessageTurn } from "@/lib/types"
 import type { ProposedSubTask } from "@/lib/platform/decomposition-parser"
 
 /**
@@ -42,19 +49,38 @@ export function PlatformDecompositionBridge({
   children: ReactNode
 }) {
   const t = useTranslations("Platform.task")
+  const sharedT = useTranslations("Folder.chat.shared")
+  const pageHandoffName = usePageHandoffName()
   const { activeProject, projects } = usePlatform()
   const activeProjectId = activeProject?.id ?? null
   const { linkedTask } = useLinkedTask(conversationId)
 
-  // Same projection `MessageListView` uses: timeline turns to plain
-  // MessageTurn[], memoized so the detector hook sees a stable reference.
-  const timelineTurns = useConversationRuntimeStore((s) =>
-    selectTimelineTurns(s, conversationId)
+  // Same projection `MessageListView` uses: timeline views through the shared
+  // adapter to plain MessageTurn[], memoized so the detector hook sees a stable
+  // reference.
+  const adapterText = useMemo<AdapterMessageText>(
+    () => ({
+      attachedResources: sharedT("attachedResources"),
+      toolCallFailed: sharedT("toolCallFailed"),
+      pageHandoffName,
+    }),
+    [sharedT, pageHandoffName]
   )
-  const localTurns = useMemo(
-    () => timelineTurns.map((item) => item.turn),
-    [timelineTurns]
+  const [turnAdapter] = useState(() => createTimelineAdapter())
+  const timelineViews = useConversationRuntimeStore((s) =>
+    selectTimelineView(s, conversationId)
   )
+  const localTurns = useMemo<MessageTurn[]>(() => {
+    const ctx = { text: adapterText }
+    const turns: MessageTurn[] = []
+    for (const view of timelineViews) {
+      const turnId = view.turn?.turn_id ?? null
+      for (const msg of turnAdapter.adapt(view, ctx)) {
+        turns.push(legacyTurnOfMessage(msg, turnId))
+      }
+    }
+    return turns
+  }, [timelineViews, turnAdapter, adapterText])
 
   const {
     proposedSubTasks: decompSubTasks,

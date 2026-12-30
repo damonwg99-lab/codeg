@@ -378,7 +378,7 @@ export function TaskDetail({ taskId }: { taskId: number }) {
         // Conversation is alive — delete it entirely (backend also cleans
         // task-conversation links via delete_conversation_with_cleanup_core)
         await deleteConversation(deleteConvTarget.conversationId)
-        closeConversationTab(conv.folder_id, conv.id, conv.agent_type)
+        closeConversationTab(conv.id)
       } else {
         // Conversation is already soft-deleted but the stale link remains.
         // Just unlink the task-conversation association so it stops showing.
